@@ -40,6 +40,9 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
+      - name: Run regression tests
+        run: node --test tests/*.test.mjs
+
   # ─── Stage 2: Optimized Production Build ───
   build:
     name: Build & Bundle Optimization
@@ -117,4 +120,3 @@ jobs:
           firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'
           channelId: live
           projectId: react4-eb851
-        continue-on-error: true
