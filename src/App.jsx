@@ -26,58 +26,40 @@ function GlobalScrollObserver() {
   useEffect(() => {
     const revealSelector = '.reveal, .reveal-left, .reveal-right, .reveal-scale';
 
-    const revealElementsInViewport = () => {
-      const elements = document.querySelectorAll(revealSelector);
-      elements.forEach((el) => {
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= window.innerHeight * 1.15 || !window.IntersectionObserver) {
-          el.classList.add('visible');
-        }
-      });
-    };
-
-    revealElementsInViewport();
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('visible');
-            observer.unobserve(entry.target);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const observer = !reducedMotion && 'IntersectionObserver' in window
+      ? new IntersectionObserver(entries => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('visible');
+              observer.unobserve(entry.target);
+            }
           }
-        });
-      },
-      { threshold: 0.05, rootMargin: '50px 0px 50px 0px' }
-    );
-
-    const observeAll = () => {
-      document.querySelectorAll(revealSelector).forEach((el) => {
-        if (!el.classList.contains('visible')) {
-          observer.observe(el);
+        }, { threshold: 0.05, rootMargin: '100px 0px' })
+      : null;
+    const watch = el => {
+      if (!el.classList.contains('visible')) {
+        if (observer) observer.observe(el);
+        else el.classList.add('visible');
+      }
+    };
+    document.querySelectorAll(revealSelector).forEach(watch);
+    const mutations = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== 1) continue;
+          if (node.matches(revealSelector)) watch(node);
+          node.querySelectorAll(revealSelector).forEach(watch);
         }
-      });
-    };
-
-    observeAll();
-
-    const mutationObserver = new MutationObserver(() => {
-      revealElementsInViewport();
-      observeAll();
+        for (const node of record.removedNodes) {
+          if (node.nodeType !== 1 || !observer) continue;
+          if (node.matches(revealSelector)) observer.unobserve(node);
+          node.querySelectorAll(revealSelector).forEach(el => observer.unobserve(el));
+        }
+      }
     });
-
-    mutationObserver.observe(document.body, { childList: true, subtree: true });
-
-    const safetyTimer = setTimeout(() => {
-      document.querySelectorAll(revealSelector).forEach((el) => {
-        el.classList.add('visible');
-      });
-    }, 400);
-
-    return () => {
-      clearTimeout(safetyTimer);
-      observer.disconnect();
-      mutationObserver.disconnect();
-    };
+    mutations.observe(document.body, { childList: true, subtree: true });
+    return () => { observer?.disconnect(); mutations.disconnect(); };
   }, [pathname]);
 
   return null;
