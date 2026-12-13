@@ -84,6 +84,7 @@ export const CartProvider = ({ children }) => {
   }, [cart]);
 
   const addToCart = useCallback((product, quantity = 1) => {
+    if (!product?.id || !Number.isSafeInteger(quantity) || quantity < 1 || !Number.isFinite(Number(product.price)) || Number(product.price) <= 0) return;
     setCart((prevCart) => {
       const existingItem = prevCart.find((item) => item.id === product.id);
       if (existingItem) {
@@ -112,7 +113,7 @@ export const CartProvider = ({ children }) => {
   }, [addToast]);
 
   const updateQuantity = useCallback((productId, newQuantity) => {
-    if (newQuantity < 1) return;
+    if (!Number.isSafeInteger(newQuantity) || newQuantity < 1) return;
     setCart((prevCart) =>
       prevCart.map((item) =>
         item.id === productId ? { ...item, quantity: newQuantity } : item

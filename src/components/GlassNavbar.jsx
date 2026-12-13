@@ -20,7 +20,7 @@ const MagneticButton = React.memo(({ children, className = '', onClick, ariaLabe
 
   const handleMove = useCallback((event) => {
     const node = innerRef.current;
-    if (!node) return;
+    if (!node || window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches) return;
     const rect = node.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
     const centerY = rect.top + rect.height / 2;
@@ -74,7 +74,8 @@ const GlassNavbar = ({ theme, toggleTheme, onCartClick, cartButtonRef }) => {
   const currentDomain = typeof window !== 'undefined' ? window.location.host : '';
 
   const navLinks = useMemo(() => ([
-    { to: '/categories', label: 'Categories' },
+    { to: '/categories', label: 'Shop' },
+    { to: '/wholesale', label: 'Wholesale' },
     { to: '/about', label: 'About' },
     { to: '/orders', label: 'Orders' },
     { to: '/track-order', label: 'Track Order' }
@@ -144,8 +145,8 @@ const GlassNavbar = ({ theme, toggleTheme, onCartClick, cartButtonRef }) => {
         <div className="glass-navbar__inner">
           <div className="glass-navbar__brand-wrap">
             <Logo size="medium" />
-            <span className="glass-navbar__status-pill" title="Serving Dhanbad & Jharkhand with express same-day dispatch">
-              <span className="glass-navbar__status-dot" /> Dhanbad Hub Open
+            <span className="glass-navbar__status-pill" title="Roshan Enterprises, Dhanbad">
+              <span className="glass-navbar__status-dot" /> Dhanbad, Jharkhand
             </span>
           </div>
 

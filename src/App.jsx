@@ -76,6 +76,7 @@ function ScrollToTop() {
 // Lazy-loaded pages with Suspense chunks
 const Homepage = lazy(() => import('./pages/Homepage'));
 const Categories = lazy(() => import('./pages/Categories'));
+const Wholesale = lazy(() => import('./pages/Wholesale'));
 const Account = lazy(() => import('./pages/Account'));
 const Cart = lazy(() => import('./pages/Cart'));
 const Checkout = lazy(() => import('./pages/Checkout'));
@@ -130,6 +131,7 @@ const AppContent = () => {
               element={<Homepage onOpenCart={handleOpenCart} cartButtonRef={cartButtonRef} />}
             />
             <Route path="/categories" element={<Categories />} />
+            <Route path="/wholesale" element={<Wholesale />} />
             <Route path="/products" element={<Categories />} />
             <Route path="/products/:id" element={<Categories />} />
             <Route path="/cart" element={<Cart />} />

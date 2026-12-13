@@ -13,7 +13,7 @@ const useProducts = (maxLimit = 100) => {
       if (cached) {
         const { data, timestamp } = JSON.parse(cached);
         if (Date.now() - timestamp < CACHE_TTL) {
-          return data;
+          return Array.isArray(data) ? data : [];
         }
       }
     } catch (e) {
@@ -22,6 +22,7 @@ const useProducts = (maxLimit = 100) => {
     return [];
   });
   const [isLoading, setIsLoading] = useState(products.length === 0);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     const productsQuery = query(collection(db, 'products'), limit(maxLimit));
@@ -33,6 +34,7 @@ const useProducts = (maxLimit = 100) => {
           ...docItem.data()
         }));
         setProducts(firestoreProducts);
+        setError(null);
         try {
           localStorage.setItem(CACHE_KEY, JSON.stringify({
             data: firestoreProducts,
@@ -45,6 +47,7 @@ const useProducts = (maxLimit = 100) => {
       },
       (error) => {
         console.error('Error loading products:', error);
+        setError('Catalogue could not be refreshed.');
         setIsLoading(false);
       }
     );
@@ -68,7 +71,8 @@ const useProducts = (maxLimit = 100) => {
     products: activeProducts,
     allProducts: products,
     categories: derivedCategories,
-    isLoading
+    isLoading,
+    error
   };
 };
 

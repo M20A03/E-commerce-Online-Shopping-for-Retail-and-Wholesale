@@ -54,7 +54,7 @@ function ProductCard({ product, delay = 0, onQuickView }) {
     if (typeof onQuickView === 'function') {
       onQuickView(product);
     } else {
-      navigate(`/categories?cat=${product.category || 'all'}`);
+      navigate(`/products/${encodeURIComponent(product.id)}`);
     }
   }, [navigate, onQuickView, product]);
 
