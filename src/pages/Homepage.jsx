@@ -1,3 +1,4 @@
+import { useState as useFlagshipDeckState } from "react";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
@@ -501,6 +502,7 @@ export default function Home() {
         </section>
       )}
 
+      <FlagshipSpatialDeck />
       <section className="dhv2-container dhv2-final reveal">
         <div className="dhv2-final-card">
           <h2>Ready to Order Premium Groceries & Household Essentials?</h2>
@@ -515,4 +517,25 @@ export default function Home() {
       </section>
     </div>
   );
+}
+
+// User-controlled spatial carousel; no global wheel/touch interception or animation loop.
+function FlagshipSpatialDeck() {
+  const items = [["Cooking oils","/images/showcase_cooking_oils.jpg","/categories"],["Assam & Darjeeling teas","/images/showcase_assam_tea.jpg","/categories"],["Household supplies","/images/showcase_household_cleaning.jpg","/categories"]];
+  const [active, setActive] = useFlagshipDeckState(0);
+  const move = (delta) => setActive(i => (i + delta + items.length) % items.length);
+  return <section className="flagship-deck" aria-label="Explore the essentials">
+    <style>{".flagship-deck{--deck-bg:#14261e;--deck-fg:#f5f2e9;--deck-accent:#d9c393;position:relative;isolation:isolate;background:var(--deck-bg);color:var(--deck-fg);padding:clamp(38px,7vw,94px) max(18px,5vw);overflow:hidden;text-align:center}.flagship-deck__eyebrow{color:var(--deck-accent);font-size:.72rem;letter-spacing:.18em;font-weight:700;text-transform:uppercase}.flagship-deck h2{font-size:clamp(2rem,5vw,4.4rem);font-weight:650;line-height:1.05;letter-spacing:-.045em;margin:.6rem auto 1.8rem;max-width:17ch;color:inherit}.flagship-deck__scene{position:relative;width:min(100%,900px);height:clamp(200px,39vw,390px);margin:0 auto;perspective:1100px;isolation:isolate}.flagship-deck__card{position:absolute;inset:0;margin:auto;width:min(64%,480px);height:80%;transform-style:preserve-3d;transition:transform 650ms cubic-bezier(.2,.75,.22,1),opacity 400ms;pointer-events:none;border-radius:12px;box-shadow:0 18px 55px #0004;background:var(--deck-bg);overflow:hidden;border:1px solid #8885}.flagship-deck__card img{width:100%;height:100%;object-fit:contain;display:block}.flagship-deck__controls{display:flex;align-items:center;justify-content:center;gap:clamp(14px,4vw,38px);margin-top:12px}.flagship-deck__controls button{border:1px solid currentColor;background:transparent;color:inherit;border-radius:50%;width:46px;height:46px;font-size:1.4rem;cursor:pointer;transition:background 180ms,color 180ms}.flagship-deck__controls button:hover{background:var(--deck-fg);color:var(--deck-bg)}.flagship-deck__controls button:focus-visible,.flagship-deck__link:focus-visible{outline:3px solid var(--deck-accent);outline-offset:5px}.flagship-deck__caption{display:grid;gap:4px;min-width:0;font-weight:650}.flagship-deck__caption small{color:var(--deck-accent);font-size:.75rem;letter-spacing:.12em}.flagship-deck__link{display:inline-block;color:inherit;text-decoration:underline;text-underline-offset:5px;margin-top:22px;font-size:.9rem}.flagship-deck__hint{font-size:.78rem;opacity:.8;margin-top:12px}.flagship-deck__scene:focus-visible{outline:2px solid var(--deck-accent)}@media(max-width:600px){.flagship-deck__card{width:76%;height:76%;border-radius:9px}.flagship-deck__scene{height:clamp(185px,55vw,320px)}}@media(prefers-reduced-motion:reduce){.flagship-deck__card,.flagship-deck__controls button{transition:none!important}.flagship-deck__card{transform:none!important}.flagship-deck__card[aria-hidden=true]{visibility:hidden}}"}</style>
+    <p className="flagship-deck__eyebrow">THE COLLECTION</p><h2>Explore the essentials</h2>
+    <div className="flagship-deck__scene" aria-hidden="true">
+      {items.map(([title, src], i) => {
+        let offset = (i - active + items.length) % items.length;
+        if (offset > items.length / 2) offset -= items.length;
+        const distance = Math.abs(offset);
+        return <div key={title} className="flagship-deck__card" aria-hidden={distance !== 0} style={{transform: `translateX(${offset * 36}%) translateZ(${-distance * 120}px) rotateY(${-offset * 34}deg) rotateZ(${offset * 2}deg)`, opacity: distance > 2 ? 0 : distance === 0 ? 1 : .54, zIndex: 10 - distance}}><img src={src} alt="" loading="lazy" decoding="async" /></div>;
+      })}
+    </div>
+    <div className="flagship-deck__controls"><button type="button" onClick={() => move(-1)} aria-label="Previous item">←</button><div className="flagship-deck__caption" aria-live="polite"><small>{String(active + 1).padStart(2,"0")} / {String(items.length).padStart(2,"0")}</small><span>{items[active][0]}</span></div><button type="button" onClick={() => move(1)} aria-label="Next item">→</button></div>
+    <a className="flagship-deck__link" href={items[active][2]}>Explore more ↗</a>
+  </section>;
 }
