@@ -357,3 +357,9 @@ html[data-theme='dark'] .category-btn.active {
   font-weight: 700;
   margin-bottom: var(--space-2);
 }
+/* Editorial catalogue alignment */
+.categories-header{border-radius:8px;background:var(--bg-surface);padding:clamp(20px,4vw,48px);border:1px solid var(--border-default)}
+.categories-main-title{font-family:Georgia,'Times New Roman',serif;font-size:clamp(2rem,5vw,4rem);font-weight:500;letter-spacing:-.04em}
+.quick-pill.is-active{background:#254d39;border-color:#254d39;box-shadow:none}.categories-sidebar,.categories-results-bar{border-radius:8px;box-shadow:none}.catalogue-notice{padding:14px;border:1px solid var(--border-default);border-radius:8px;margin-bottom:15px;color:var(--text-secondary)}.catalogue-load-more{text-align:center;margin:24px 0}
+@media(max-width:639px){.categories-products-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.categories-products-grid .modern-card-body{padding:10px}.categories-products-grid .modern-card-pricing-row{flex-wrap:wrap;gap:8px}.categories-products-grid .modern-add-button{width:100%;justify-content:center}}
+@media(max-width:380px){.categories-products-grid{grid-template-columns:1fr}}

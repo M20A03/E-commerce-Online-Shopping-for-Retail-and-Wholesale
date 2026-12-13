@@ -1,5 +1,5 @@
-import React, { useState, useCallback, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { X, ShoppingCart, Heart, ShieldCheck, Truck, RefreshCw, Star } from 'lucide-react';
 import { useCart, calculateTieredPrice } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
@@ -12,6 +12,8 @@ export function ProductModal({ product, isOpen, onClose }) {
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const [quantity, setQuantity] = useState(1);
+  const dialog = useRef(null);
+  const reduceMotion = useReducedMotion();
   const [pincode, setPincode] = useState('826010');
   const [deliveryInfo, setDeliveryInfo] = useState(() => evaluateDeliveryZone('826010'));
 
@@ -30,6 +32,24 @@ export function ProductModal({ product, isOpen, onClose }) {
     };
   }, [isOpen]);
 
+  useEffect(() => { setQuantity(1); }, [product?.id]);
+  useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.activeElement;
+    const frame = requestAnimationFrame(() => dialog.current?.querySelector('button')?.focus());
+    const keydown = event => {
+      if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+      if (event.key === 'Tab' && dialog.current) {
+        const controls = Array.from(dialog.current.querySelectorAll('button:not([disabled]),input:not([disabled]),a[href]'));
+        const first = controls[0], last = controls[controls.length-1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }
+    };
+    document.addEventListener('keydown',keydown);
+    return () => { cancelAnimationFrame(frame); document.removeEventListener('keydown',keydown); if(previous?.isConnected) previous.focus(); };
+  }, [isOpen,onClose]);
+
   const handleAddToCart = useCallback(() => {
     if (!product) return;
     addToCart(product, quantity);
@@ -38,8 +58,9 @@ export function ProductModal({ product, isOpen, onClose }) {
   if (!product) return null;
 
   const isWishlisted = isInWishlist(product.id);
-  const ratingVal = Number(product.rating) || 5;
-  const reviewsCount = Number(product.reviews) || 120;
+  const ratingVal = Number(product.rating);
+  const reviewsCount = Number(product.reviews);
+  const hasRating = Number.isFinite(ratingVal) && ratingVal > 0 && ratingVal <= 5 && Number.isFinite(reviewsCount) && reviewsCount > 0;
   const basePrice = Number(product.price) || 0;
   const originalPrice = Number(product.originalPrice) || 0;
   const tiered = calculateTieredPrice(basePrice, quantity);
@@ -61,19 +82,17 @@ export function ProductModal({ product, isOpen, onClose }) {
       url: `https://e-commerce-roshan-enterprises-dhn.web.app/products/${product.id}`,
       priceCurrency: 'INR',
       price: basePrice,
-      priceValidUntil: '2027-12-31',
       itemCondition: 'https://schema.org/NewCondition',
-      availability: 'https://schema.org/InStock',
       seller: {
         '@type': 'Organization',
         name: 'Roshan Enterprises'
       }
     },
-    aggregateRating: {
+    ...(hasRating ? {aggregateRating: {
       '@type': 'AggregateRating',
       ratingValue: String(ratingVal),
       reviewCount: String(reviewsCount)
-    }
+    }} : {})
   };
 
   const productBreadcrumbs = [
@@ -104,7 +123,9 @@ export function ProductModal({ product, isOpen, onClose }) {
           />
           <motion.div
             className="product-modal-container glass-card"
-            initial={{ scale: 0.95, opacity: 0, y: 20 }}
+            ref={dialog}
+            role="dialog" aria-modal="true" aria-labelledby="product-dialog-title"
+            initial={reduceMotion ? false : { scale: 0.95, opacity: 0, y: 20 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.95, opacity: 0, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
@@ -138,9 +159,9 @@ export function ProductModal({ product, isOpen, onClose }) {
               {/* Product Details Column */}
               <div className="product-modal-details">
                 <span className="product-modal-brand">{product.brand || 'Roshan Essentials'}</span>
-                <h2 className="product-modal-title">{product.name}</h2>
+                <h2 id="product-dialog-title" className="product-modal-title">{product.name}</h2>
 
-                <div className="product-modal-rating">
+                {hasRating && <div className="product-modal-rating">
                   <div className="flex items-center text-amber-500 gap-1">
                     {[...Array(5)].map((_, i) => (
                       <Star
@@ -151,7 +172,7 @@ export function ProductModal({ product, isOpen, onClose }) {
                     ))}
                   </div>
                   <span className="text-muted text-sm">({reviewsCount} customer reviews)</span>
-                </div>
+                </div>}
 
                 <div className="product-modal-pricing">
                   <span className="product-modal-price-current">₹{tiered.unitPrice.toFixed(2)}</span>
@@ -221,13 +242,14 @@ export function ProductModal({ product, isOpen, onClose }) {
                   <div className="product-modal-qty">
                     <button
                       type="button"
+                      aria-label="Decrease quantity"
                       onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                       disabled={quantity <= 1}
                     >
                       -
                     </button>
                     <span>{quantity}</span>
-                    <button type="button" onClick={() => setQuantity((q) => q + 1)}>
+                    <button type="button" aria-label="Increase quantity" onClick={() => setQuantity((q) => Math.min(10000,q + 1))}>
                       +
                     </button>
                   </div>
@@ -266,13 +288,15 @@ export function ProductModal({ product, isOpen, onClose }) {
                       style={{ maxWidth: '140px' }}
                       value={pincode}
                       onChange={(e) => setPincode(e.target.value)}
+                      aria-label="Delivery PIN code"
+                      inputMode="numeric"
                       placeholder="PIN Code"
                       maxLength={6}
                     />
                     <div className="text-xs text-muted flex items-center">
                       {deliveryInfo.valid ? (
                         <span className="text-success font-medium">
-                          {deliveryInfo.label} — {deliveryInfo.deliveryTime}
+                          {deliveryInfo.label} — estimated {deliveryInfo.deliveryTime}. Confirm with store.
                         </span>
                       ) : (
                         <span className="text-danger">Enter 6-digit PIN</span>
@@ -285,7 +309,7 @@ export function ProductModal({ product, isOpen, onClose }) {
                 <div className="product-modal-trust">
                   <div className="trust-item">
                     <ShieldCheck size={16} />
-                    <span>100% Genuine</span>
+                    <span>Product details</span>
                   </div>
                   <div className="trust-item">
                     <RefreshCw size={16} />

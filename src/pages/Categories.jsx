@@ -22,33 +22,20 @@ const Categories = () => {
   const [sortBy, setSortBy] = useState(initialSort);
   const [activeModalProduct, setActiveModalProduct] = useState(null);
 
-  const { products, categories, isLoading } = useProducts();
+  const { products, categories, isLoading, error } = useProducts();
+  const [showCount, setShowCount] = useState(24);
 
-  // Sync debounced search to URL query
-  useEffect(() => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (debouncedSearchTerm) {
-        next.set('q', debouncedSearchTerm);
-      } else {
-        next.delete('q');
-      }
-      return next;
-    }, { replace: true });
-  }, [debouncedSearchTerm, setSearchParams]);
-
-  // Sync sort to URL query
-  const handleSortChange = useCallback((newSort) => {
-    setSortBy(newSort);
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (newSort && newSort !== 'featured') {
-        next.set('sort', newSort);
-      } else {
-        next.delete('sort');
-      }
-      return next;
-    }, { replace: true });
+  // The URL is the source of truth for shared links and back/forward navigation.
+  useEffect(() => { setSearchTerm(initialQuery); }, [initialQuery]);
+  useEffect(() => { setSortBy(initialSort); }, [initialSort]);
+  useEffect(() => { setShowCount(24); }, [activeCategory, debouncedSearchTerm, sortBy]);
+  const updateSearch = (value) => {
+    setSearchTerm(value);
+    setSearchParams(prev => { const next = new URLSearchParams(prev); if (value) next.set('q',value); else next.delete('q'); return next; }, {replace:true});
+  };
+  const handleSortChange = useCallback((value) => {
+    setSortBy(value);
+    setSearchParams(prev => { const next = new URLSearchParams(prev); if (value !== 'featured') next.set('sort',value); else next.delete('sort'); return next; }, {replace:true});
   }, [setSearchParams]);
 
   // Declaratively derive selected product from state or route param
@@ -144,7 +131,7 @@ const Categories = () => {
         </p>
 
         {/* Quick Modern Category Filter Pills */}
-        <div className="categories-quick-pills" role="tablist" aria-label="Product categories">
+        <div className="categories-quick-pills" role="group" aria-label="Product categories">
           <button
             type="button"
             className={`quick-pill ${activeCategory === 'all' ? 'is-active' : ''}`}
@@ -205,7 +192,7 @@ const Categories = () => {
         {/* Main Products Container */}
         <main className="categories-main">
           <div className="categories-results-bar">
-            <span className="results-count">
+            <span className="results-count" aria-live="polite">
               Showing <strong>{visibleProducts.length}</strong> products
             </span>
             <div className="categories-controls">
@@ -215,8 +202,9 @@ const Categories = () => {
                   type="search"
                   className="input categories-search"
                   placeholder="Search products..."
+                  aria-label="Search catalogue"
                   value={searchTerm}
-                  onChange={(event) => setSearchTerm(event.target.value)}
+                  onChange={(event) => updateSearch(event.target.value)}
                 />
               </div>
 
@@ -234,6 +222,8 @@ const Categories = () => {
             </div>
           </div>
 
+          {error && <div role="status" className="catalogue-notice">{products.length ? 'Showing saved catalogue data. Refresh for current prices.' : 'Catalogue unavailable. Please refresh and try again.'}</div>}
+          {params.id && !isLoading && !selectedProduct && <div role="status" className="catalogue-notice">This product is not in the current catalogue. Browse the available products below.</div>}
           {isLoading ? (
             <div className="categories-products-grid">
               {[...Array(6)].map((_, idx) => (
@@ -247,7 +237,7 @@ const Categories = () => {
             </div>
           ) : visibleProducts.length > 0 ? (
             <div className="categories-products-grid">
-              {visibleProducts.map((product) => (
+              {visibleProducts.slice(0, showCount).map((product) => (
                 <ProductCard
                   key={product.id}
                   product={product}
@@ -266,13 +256,15 @@ const Categories = () => {
                 className="btn btn-secondary mt-4"
                 onClick={() => {
                   setSearchTerm('');
-                  handleCategoryClick('all');
+                  setSortBy('featured');
+                  setSearchParams(new URLSearchParams(), {replace:true});
                 }}
               >
                 Reset Filters
               </button>
             </div>
           )}
+          {!isLoading && visibleProducts.length > showCount && <div className="catalogue-load-more"><button type="button" className="btn btn-secondary" onClick={()=>setShowCount(n=>n+24)}>Show more products ({visibleProducts.length-showCount} remaining)</button></div>}
         </main>
       </div>
 

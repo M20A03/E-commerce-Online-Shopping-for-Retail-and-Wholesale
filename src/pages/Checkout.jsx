@@ -1,12 +1,12 @@
 // IMPROVEMENT: Enterprise-grade Mobile-First Checkout with 3-Step Wizard, UPI UTR verification, dynamic ETA, and resilient state synchronization
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getToken } from 'firebase/app-check';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { db, appCheck, auth } from '../firebase-config';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import {
   Smartphone,
   HandCoins,
@@ -43,6 +43,8 @@ const Checkout = () => {
   const [upiPaymentData, setUpiPaymentData] = useState(null);
   const [deliveryNotes, setDeliveryNotes] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
+  const submitting = useRef(false);
+  const orderReference = useRef(null);
   const [orderComplete, setOrderComplete] = useState(false);
   const [placedOrderId, setPlacedOrderId] = useState('');
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -114,15 +116,16 @@ const Checkout = () => {
   const validateStep1 = useCallback(() => {
     if (!resolvedCustomerInfo.firstName) return 'Please enter your first name.';
     if (!resolvedCustomerInfo.lastName) return 'Please enter your last name.';
-    if (!resolvedCustomerInfo.contact || resolvedCustomerInfo.contact.length < 10) {
+    if (!/^(?:\+91[ -]?)?[6-9]\d{9}$/.test(resolvedCustomerInfo.contact.replace(/[\s-]/g, ''))) {
       return 'Please enter a valid 10-digit mobile number for order delivery.';
     }
-    if (!resolvedCustomerInfo.email || !resolvedCustomerInfo.email.includes('@')) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resolvedCustomerInfo.email)) {
       return 'Please enter a valid email address.';
     }
     if (!resolvedCustomerInfo.shippingAddress || resolvedCustomerInfo.shippingAddress.length < 10) {
       return 'Please enter your full delivery address (House/Street/Area/City).';
     }
+    if (!/^[1-9]\d{5}$/.test(resolvedCustomerInfo.pincode)) return 'Enter a valid six-digit delivery PIN code.';
     return '';
   }, [resolvedCustomerInfo]);
 
@@ -167,7 +170,10 @@ const Checkout = () => {
 
   // Submit Order to Firestore and Local Storage
   const submitFinalOrder = useCallback(async () => {
+    if (submitting.current) return;
     setFormError('');
+    if (!auth.currentUser || !user) { setFormError('Sign in before placing an order.'); return; }
+    if (!cart.length) { setFormError('Your cart is empty.'); return; }
 
     const step1Err = validateStep1();
     if (step1Err) {
@@ -189,14 +195,16 @@ const Checkout = () => {
       return;
     }
 
+    submitting.current = true;
     setIsProcessing(true);
 
-    const generatedId = `RE-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const generatedId = orderReference.current || `RE-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().toUpperCase()}`;
+    orderReference.current = generatedId;
     const isCOD = paymentMethod === 'cod';
 
     const orderPayload = {
       id: generatedId,
-      userId: user?.id || `guest_${Date.now()}`,
+      userId: auth.currentUser.uid,
       userEmail: user?.email || resolvedCustomerInfo.email || '',
       paymentMethod,
       paymentData: isCOD
@@ -243,63 +251,38 @@ const Checkout = () => {
       createdAt: serverTimestamp()
     };
 
-    // Resilient local storage persistence for offline & instant retrieval
     try {
-      const localCopy = { ...orderPayload, createdAt: new Date().toISOString() };
-      const existing = JSON.parse(localStorage.getItem('roshan_orders') || '[]');
-      localStorage.setItem('roshan_orders', JSON.stringify([localCopy, ...existing.filter((o) => o.id !== generatedId)]));
-    } catch (storageErr) {
-      console.warn('Local order storage warning:', storageErr);
-    }
-
-    try {
-      // If custom API is running and available
-      if (ORDER_API_BASE_URL && !ORDER_API_BASE_URL.includes('localhost') && auth.currentUser) {
-        try {
-          const idToken = await auth.currentUser.getIdToken();
-          const appCheckHeader = appCheck ? await getToken(appCheck, false) : null;
-
-          const response = await fetch(`${ORDER_API_BASE_URL}/api/orders/create`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${idToken}`,
-              ...(appCheckHeader?.token ? { 'X-Firebase-AppCheck': appCheckHeader.token } : {})
-            },
-            body: JSON.stringify(orderPayload)
-          });
-
-          if (response.ok) {
-            const res = await response.json();
-            const orderIdResult = res?.id || generatedId;
-            setPlacedOrderId(orderIdResult);
-            setOrderComplete(true);
-            clearCart();
-            if (addToast) addToast('Order placed successfully!', 'success');
-            return;
-          }
-        } catch (apiErr) {
-          console.warn('Backend API submission failed, falling back to direct Firestore:', apiErr);
+      let confirmedId = generatedId;
+      if (ORDER_API_BASE_URL && !ORDER_API_BASE_URL.includes('localhost')) {
+        const idToken = await auth.currentUser.getIdToken();
+        const appCheckHeader = appCheck ? await getToken(appCheck, false) : null;
+        const response = await fetch(`${ORDER_API_BASE_URL}/api/orders/create`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}`, ...(appCheckHeader?.token ? { 'X-Firebase-AppCheck': appCheckHeader.token } : {}) },
+          body: JSON.stringify(orderPayload)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok || !result.orderId) throw new Error(result.error || 'Order service could not confirm the request.');
+        confirmedId = result.orderNumber || result.orderId;
+      } else {
+        const reference = doc(db, 'orders', generatedId);
+        const existing = await getDoc(reference);
+        if (existing.exists()) {
+          if (existing.data().userId !== auth.currentUser.uid) throw new Error('Order reference unavailable.');
+        } else {
+          await setDoc(reference, orderPayload);
         }
       }
-
-      // Direct Firestore submission
-      const docRef = await addDoc(collection(db, 'orders'), orderPayload);
-      const finalId = generatedId || docRef.id;
-
-      setPlacedOrderId(finalId);
-      setOrderComplete(true);
-      // Cart cleared ONLY after verified creation
-      clearCart();
-      if (addToast) addToast('Order placed successfully! Confirmation logged.', 'success');
-    } catch (dbErr) {
-      console.error('Firestore order submission error:', dbErr);
-      // Resilient fallback: order is already safely saved in local storage
-      setPlacedOrderId(generatedId);
+      setPlacedOrderId(confirmedId);
       setOrderComplete(true);
       clearCart();
-      if (addToast) addToast('Order registered locally! Will sync automatically.', 'info');
+      if (addToast) addToast('Order received. Payment and fulfillment are subject to store review.', 'success');
+    } catch {
+      const message = 'Order confirmation could not be verified. Your cart has been retained. If you already paid by UPI, do not pay again; contact the store with your transaction reference and order reference ' + generatedId + '.';
+      setFormError(message);
+      if (addToast) addToast('Order not confirmed. Please check with the store.', 'error');
     } finally {
+      submitting.current = false;
       setIsProcessing(false);
     }
   }, [
@@ -322,12 +305,16 @@ const Checkout = () => {
 
   const copyOrderId = useCallback(() => {
     if (placedOrderId) {
-      navigator.clipboard.writeText(placedOrderId);
+      navigator.clipboard.writeText(placedOrderId).then(() => {
       setCopiedId(true);
       if (addToast) addToast('Order ID copied to clipboard!', 'success');
       setTimeout(() => setCopiedId(false), 2000);
+      }).catch(() => addToast?.('Copy unavailable. Select the order reference manually.', 'info'));
     }
   }, [placedOrderId, addToast]);
+
+  if (loading) return <div className="container section" role="status">Checking your account…</div>;
+  if (!user && !orderComplete) return <div className="container section"><h1>Sign in to checkout</h1><p>Your shopping cart is saved. Sign in to place an order and track it securely.</p><button type="button" className="btn btn-primary" onClick={()=>navigate('/account')}>Sign in</button></div>;
 
   // Order Confirmed Screen
   if (orderComplete) {
@@ -339,12 +326,12 @@ const Checkout = () => {
           </div>
 
           <span className="checkout-success-pill">
-            {paymentMethod === 'cod' ? 'Cash on Delivery Confirmed' : 'UPI Payment Under Review'}
+            {paymentMethod === 'cod' ? 'Cash on delivery requested' : 'UPI Payment Under Review'}
           </span>
 
           <h1 className="checkout-success-title">Order Confirmed!</h1>
           <p className="checkout-success-sub">
-            Thank you for shopping with Roshan Enterprises. Your package is scheduled for fulfillment at our Dhanbad logistics hub.
+            Thank you for shopping with Roshan Enterprises. Your order has been received. The store will review payment and availability before dispatch.
           </p>
 
           {placedOrderId && (

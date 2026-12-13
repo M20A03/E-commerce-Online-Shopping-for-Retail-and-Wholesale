@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { calculateTieredPrice } from '../src/utils/pricing.js';
 import admin from 'firebase-admin';
 
 const PORT = Number(process.env.PORT || 8787);
@@ -24,7 +24,7 @@ const sendJson = (res, statusCode, payload) => {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Firebase-AppCheck',
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS'
   });
   res.end(JSON.stringify(payload));
@@ -64,10 +64,17 @@ const readAppCheckToken = (req) => String(req.headers['x-firebase-appcheck'] || 
 const toMoney = (value) => Number(Number(value || 0).toFixed(2));
 
 const computeCartTotals = async (items = []) => {
-  const normalizedItems = items.map((item) => ({
-    id: String(item?.id || ''),
-    quantity: Math.max(1, Number(item?.quantity || 1))
-  })).filter((item) => item.id);
+  if (!Array.isArray(items) || items.length > 100) throw new Error('Invalid cart.');
+  const quantities = new Map();
+  for (const item of items) {
+    const id = String(item?.id || '');
+    const quantity = Number(item?.quantity);
+    if (!id || id.includes('/') || !Number.isSafeInteger(quantity) || quantity < 1) throw new Error('Invalid product quantity.');
+    const combined = (quantities.get(id) || 0) + quantity;
+    if (combined > 10000) throw new Error('Contact the store for quantities above 10,000.');
+    quantities.set(id, combined);
+  }
+  const normalizedItems = Array.from(quantities, ([id, quantity]) => ({id, quantity}));
 
   if (normalizedItems.length === 0) {
     throw new Error('Cart is empty.');
@@ -86,19 +93,22 @@ const computeCartTotals = async (items = []) => {
       }
     }
 
-    if (!product || typeof product.price !== 'number') {
+    if (!product || product.isActive === false || !Number.isFinite(Number(product.price)) || Number(product.price) <= 0) {
       throw new Error(`Product ${item.id} is unavailable.`);
     }
 
-    const unitPrice = toMoney(product.price);
-    const lineTotal = toMoney(unitPrice * item.quantity);
+    const tier = calculateTieredPrice(product.price, item.quantity);
+    const unitPrice = tier.unitPrice;
+    const lineTotal = tier.total;
     subtotal = toMoney(subtotal + lineTotal);
 
     resolvedItems.push({
       id: item.id,
       name: product.name || product.title || item.id,
       image: product.image || '',
-      price: unitPrice,
+      price: Number(product.price),
+      unitPrice,
+      discountPercent: tier.discountPercent,
       quantity: item.quantity,
       lineTotal
     });
@@ -158,6 +168,10 @@ const createOrder = async (req, res) => {
     const paymentMethod = String(body.paymentMethod || '').toLowerCase();
     const paymentData = body.paymentData || {};
     const totals = await computeCartTotals(body.items || []);
+    if (!Number.isFinite(Number(body.total)) || Math.abs(Number(body.total) - totals.total) > 0.01) {
+      sendJson(res, 409, { error: 'Cart prices changed. Review the latest catalogue prices before ordering.' });
+      return;
+    }
 
     const shippingAddress = String(customer.shippingAddress || '').trim();
     const firstName = String(customer.firstName || '').trim();
@@ -190,7 +204,11 @@ const createOrder = async (req, res) => {
 
     const now = new Date();
     const estimatedDeliveryDate = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString();
-    const orderNumber = `ORD-${randomUUID().split('-')[0].toUpperCase()}`;
+    const orderNumber = String(body.id || '').trim();
+    if (!/^RE-[A-Z0-9]+-[A-F0-9-]{4,36}$/.test(orderNumber)) {
+      sendJson(res, 400, { error: 'Invalid order reference.' });
+      return;
+    }
     const isCashOnDelivery = paymentMethod === 'cod';
     const isUpi = paymentMethod === 'upi';
 
@@ -228,15 +246,25 @@ const createOrder = async (req, res) => {
       }
     };
 
-    const docRef = await firestore.collection('orders').add(orderDoc);
+    const docRef = firestore.collection('orders').doc(orderNumber);
+    const savedOrder = await firestore.runTransaction(async tx => {
+      const existing = await tx.get(docRef);
+      if (existing.exists) {
+        const data = existing.data();
+        if (data.userId !== decodedToken.uid) throw new Error('Order reference unavailable.');
+        return data;
+      }
+      tx.create(docRef, orderDoc);
+      return orderDoc;
+    });
 
     sendJson(res, 200, {
       ok: true,
       orderId: docRef.id,
       orderNumber,
-      total: totals.total,
-      paymentStatus: orderDoc.paymentStatus,
-      status: orderDoc.status
+      total: savedOrder.total,
+      paymentStatus: savedOrder.paymentStatus,
+      status: savedOrder.status
     });
   } catch (error) {
     sendJson(res, 400, {
@@ -251,7 +279,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Firebase-AppCheck',
       'Access-Control-Allow-Methods': 'GET,POST,OPTIONS'
     });
     res.end();
