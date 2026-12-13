@@ -36,9 +36,11 @@ export const ThemeProvider = ({ children }) => {
 
   // Sync with system preferences if user hasn't explicitly set a preference
   useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const handleChange = (e) => {
-      const saved = localStorage.getItem('theme');
+      let saved;
+      try { saved = localStorage.getItem('theme'); } catch { /* Storage unavailable */ }
       if (!saved) {
         setTheme(e.matches ? 'dark' : 'light');
       }

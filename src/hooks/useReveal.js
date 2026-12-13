@@ -6,6 +6,7 @@ export function useReveal() {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    if (typeof IntersectionObserver !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {el.classList.add('visible');return;}
     const obs = new IntersectionObserver(
       ([entry]) => { if (entry.isIntersecting) { el.classList.add('visible'); obs.unobserve(el); } },
       { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }

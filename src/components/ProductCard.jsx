@@ -9,7 +9,7 @@ import './ProductCard.css';
 
 export function cleanProductName(name) {
   if (!name) return 'Product';
-  return name
+  return String(name)
     .replace(/_/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

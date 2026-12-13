@@ -10,7 +10,8 @@ export const WishlistProvider = ({ children }) => {
   const [wishlistItems, setWishlistItems] = useState(() => {
     try {
       const savedWishlist = localStorage.getItem('roshan_wishlist');
-      return savedWishlist ? JSON.parse(savedWishlist) : [];
+      const parsed = savedWishlist ? JSON.parse(savedWishlist) : [];
+      return Array.isArray(parsed) ? parsed.filter(item=>item && typeof item==='object' && item.id) : [];
     } catch {
       return [];
     }

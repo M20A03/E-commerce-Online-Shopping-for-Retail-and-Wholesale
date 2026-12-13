@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Monitor, ChevronRight, Home, LogOut, Moon, Package, ShoppingCart, Sun, User, X, Search, Menu, Heart, Shield } from 'lucide-react';
+import { Monitor, Home, LogOut, Moon, Package, ShoppingCart, Sun, User, X, Search, Menu, Heart, Shield } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
@@ -65,7 +65,6 @@ const GlassNavbar = ({ theme, toggleTheme, onCartClick, cartButtonRef }) => {
   const { user, loginWithGoogle, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
@@ -86,7 +85,6 @@ const GlassNavbar = ({ theme, toggleTheme, onCartClick, cartButtonRef }) => {
   const MotionDiv = motion.div;
 
   useEffect(() => {
-    setMobileOpen(false);
     setAuthOpen(false);
   }, [location.pathname]);
 
@@ -97,8 +95,7 @@ const GlassNavbar = ({ theme, toggleTheme, onCartClick, cartButtonRef }) => {
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
-        setMobileOpen(false);
-        setAuthOpen(false);
+            setAuthOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -236,74 +233,13 @@ const GlassNavbar = ({ theme, toggleTheme, onCartClick, cartButtonRef }) => {
               </MagneticButton>
             )}
 
-            <MagneticButton
-              className="glass-button--soft glass-navbar__icon-button glass-navbar__menu-button"
-              ariaLabel="Open menu"
-              onClick={() => setMobileOpen((value) => !value)}
-            >
-              {mobileOpen ? (
-                <X size={18} />
-              ) : (
-                <span className="glass-navbar__menu-lines" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </span>
-              )}
-            </MagneticButton>
+            <Link to="/menu" className="glass-button--soft glass-navbar__icon-button glass-navbar__menu-button re-menu-link" aria-label="Open menu" aria-current={location.pathname==='/menu'?'page':undefined}>
+              <Menu size={22}/>
+            </Link>
           </div>
         </div>
 
-        <StoreSearch onSearch={()=>setMobileOpen(false)} />
-
-        <AnimatePresence>
-          {mobileOpen && (
-            <MotionDiv
-              className="glass-navbar__mobile-panel"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.24 }}
-            >
-              <div className="glass-navbar__mobile-stack">
-                {navLinks.map((link) => (
-                  <Link key={link.to} to={link.to} onClick={() => setMobileOpen(false)} className="glass-button glass-button--soft glass-navbar__mobile-link">
-                    {link.label}
-                    <ChevronRight size={16} />
-                  </Link>
-                ))}
-                <button type="button" className="glass-button glass-button--soft glass-navbar__mobile-action" onClick={() => {setMobileOpen(false); onCartClick();}}>
-                  <ShoppingCart size={16} />
-                  Cart {cartCount > 0 ? `(${cartCount})` : ''}
-                </button>
-                <Link to="/wishlist" className="glass-button glass-button--soft glass-navbar__mobile-action" onClick={()=>setMobileOpen(false)}><Heart size={16}/> Wishlist</Link>
-                <button type="button" className="glass-button glass-button--soft glass-navbar__mobile-action" onClick={toggleTheme}>
-                  {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
-                  Toggle theme
-                </button>
-                <Link to="/account" className="glass-button glass-button--soft glass-navbar__mobile-action" onClick={() => setMobileOpen(false)}>
-                  <User size={16} />
-                  My Account
-                </Link>
-                {user ? (
-                  <button type="button" className="glass-button glass-button--soft glass-navbar__mobile-action" onClick={handleLogout}>
-                    <LogOut size={16} />
-                    Logout
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="glass-button glass-button--soft glass-navbar__mobile-action"
-                    onClick={() => setAuthOpen(true)}
-                  >
-                    <Monitor size={16} />
-                    Sign in with Google
-                  </button>
-                )}
-              </div>
-            </MotionDiv>
-          )}
-        </AnimatePresence>
+        {location.pathname!=='/menu' && <StoreSearch/>}
       </MotionHeader>
 
       {/* ── Google Sign-In Modal ── */}
@@ -380,17 +316,16 @@ const GlassNavbar = ({ theme, toggleTheme, onCartClick, cartButtonRef }) => {
           <span>Shop</span>
         </Link>
         <Link to="/wholesale" className={`glass-navbar__bottom-nav-item ${location.pathname === "/wholesale" ? "is-active" : ""}`}><Package size={22}/><span>Bulk</span></Link>
-        <button type="button" className="glass-navbar__bottom-nav-item" onClick={() => {setMobileOpen(false); onCartClick();}}>
+        <button type="button" className="glass-navbar__bottom-nav-item" onClick={onCartClick}>
           <div className="glass-navbar__bottom-nav-icon-wrap">
             <ShoppingCart size={22} />
             {cartCount > 0 && <span className="glass-navbar__badge glass-navbar__badge--bottom">{cartCount}</span>}
           </div>
           <span>Cart</span>
         </button>
-        <button type="button" className={`glass-navbar__bottom-nav-item ${mobileOpen ? 'is-active' : ''}`} aria-expanded={mobileOpen} onClick={() => setMobileOpen((value) => !value)}>
-          <Menu size={22} />
-          <span>Menu</span>
-        </button>
+        <Link to="/menu" className={`glass-navbar__bottom-nav-item ${location.pathname==='/menu'?'is-active':''}`} aria-current={location.pathname==='/menu'?'page':undefined}>
+          <Menu size={22}/><span>Menu</span>
+        </Link>
       </nav>
     </>
   );

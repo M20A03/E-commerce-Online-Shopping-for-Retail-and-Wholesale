@@ -75,6 +75,7 @@ function ScrollToTop() {
 
 // Lazy-loaded pages with Suspense chunks
 const Homepage = lazy(() => import('./pages/Homepage'));
+const MenuPage = lazy(() => import('./pages/MenuPage'));
 const Categories = lazy(() => import('./pages/Categories'));
 const ProductDetail = lazy(() => import('./pages/ProductDetail'));
 const Wholesale = lazy(() => import('./pages/Wholesale'));
@@ -112,6 +113,7 @@ const AppContent = () => {
       <GlobalScrollObserver />
       <ScrollToTop />
 
+      <ErrorBoundary fallback={<nav className="container section"><a href="/">Home</a> · <a href="/categories">Shop</a> · <a href="/menu">Menu</a></nav>} key={"header-"+location.pathname}>
       <GlassNavbar
         theme={theme}
         toggleTheme={toggleTheme}
@@ -120,8 +122,10 @@ const AppContent = () => {
           cartButtonRef.current = node;
         }}
       />
+      </ErrorBoundary>
 
       <main className="main-content" id="main-content">
+        <ErrorBoundary key={location.pathname}>
         <Suspense
           fallback={<BrandLoader message="Loading Roshan Enterprises..." />}
         >
@@ -131,6 +135,7 @@ const AppContent = () => {
               element={<Homepage onOpenCart={handleOpenCart} cartButtonRef={cartButtonRef} />}
             />
             <Route path="/categories" element={<Categories />} />
+            <Route path="/menu" element={<MenuPage />} />
             <Route path="/wholesale" element={<Wholesale />} />
             <Route path="/products" element={<Categories />} />
             <Route path="/products/:id" element={<ProductDetail />} />
@@ -150,10 +155,11 @@ const AppContent = () => {
             <Route path="*" element={<Categories />} />
           </Routes>
         </Suspense>
+        </ErrorBoundary>
       </main>
 
       <CartDrawer isOpen={isCartOpen} onClose={handleCloseCart} />
-      <Footer />
+      {location.pathname!=="/menu" && <Footer />}
       <ToastContainer />
       <CookieConsent />
     </div>

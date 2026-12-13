@@ -39,7 +39,7 @@ export class ErrorBoundary extends React.Component {
 
       return (
         <div
-          className="container section flex-col items-center justify-center animate-fade-in"
+          className="container section flex flex-col items-center justify-center" role="alert"
           style={{
             minHeight: '65vh',
             textAlign: 'center',
@@ -71,19 +71,18 @@ export class ErrorBoundary extends React.Component {
             className="text-muted"
             style={{ maxWidth: '480px', marginBottom: '2rem', fontSize: '1rem' }}
           >
-            We encountered an unexpected error while rendering this page. Our technical team has
-            been alerted.
+            This page could not load. Try again or return to the shop. Your saved cart is not cleared by reloading.
           </p>
 
           <div className="flex gap-4" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
             <button
               type="button"
               className="btn btn-primary"
-              onClick={this.handleReload}
+              onClick={this.handleReset}
               style={{ minWidth: '140px' }}
             >
               <RefreshCw size={18} />
-              Reload Page
+              Try again
             </button>
 
             <button

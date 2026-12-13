@@ -130,7 +130,8 @@ export function handleImageError(event, secondaryFallback) {
     }
   }
 
-  // Final fallback: Inline high-resolution SVG placeholder
-  target.onerror = null;
+  // React's delegated error handler can still fire when onerror is cleared.
+  if (retries >= 2 || target.src === FALLBACK_PRODUCT_IMAGE) return;
+  target.setAttribute('data-img-retries', '2');
   target.src = FALLBACK_PRODUCT_IMAGE;
 }

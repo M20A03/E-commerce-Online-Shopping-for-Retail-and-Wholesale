@@ -5,6 +5,7 @@ import { db } from '../firebase-config';
 
 const CACHE_KEY = 'roshan_products_cache';
 const CACHE_TTL = 30 * 60 * 1000; // 30 minutes
+import { normalizeCatalogue } from '../utils/normalizeCatalogue';
 
 const useProducts = (maxLimit = 100) => {
   const [products, setProducts] = useState(() => {
@@ -13,7 +14,7 @@ const useProducts = (maxLimit = 100) => {
       if (cached) {
         const { data, timestamp } = JSON.parse(cached);
         if (Date.now() - timestamp < CACHE_TTL) {
-          return Array.isArray(data) ? data : [];
+          return normalizeCatalogue(data);
         }
       }
     } catch (e) {
@@ -26,13 +27,14 @@ const useProducts = (maxLimit = 100) => {
 
   useEffect(() => {
     const productsQuery = query(collection(db, 'products'), limit(maxLimit));
-    const unsubscribe = onSnapshot(
+    let unsubscribe;
+    try { unsubscribe = onSnapshot(
       productsQuery,
       (snapshot) => {
-        const firestoreProducts = snapshot.docs.map((docItem) => ({
-          id: docItem.id,
-          ...docItem.data()
-        }));
+        const firestoreProducts = normalizeCatalogue(snapshot.docs.map((docItem) => ({
+          ...docItem.data(),
+          id: docItem.id
+        })));
         setProducts(firestoreProducts);
         setError(null);
         try {
@@ -52,7 +54,12 @@ const useProducts = (maxLimit = 100) => {
       }
     );
 
-    return () => unsubscribe();
+    } catch (error) {
+      console.warn('Catalogue subscription unavailable:',error);
+      const timer = setTimeout(()=>{setError('Catalogue could not be refreshed.');setIsLoading(false);},0);
+      return () => clearTimeout(timer);
+    }
+    return () => unsubscribe?.();
   }, [maxLimit]);
 
   const activeProducts = useMemo(() => {
