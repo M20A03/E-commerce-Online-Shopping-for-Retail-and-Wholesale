@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingBag, Check, Heart, Star, Sparkles } from 'lucide-react';
 import { useCart } from '../context/CartContext';
@@ -22,39 +22,33 @@ function ProductCard({ product, delay = 0, onQuickView }) {
   const revealRef = useReveal();
   const cardRef = useRef(null);
 
-  const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
 
   const handleMouseMove = useCallback((e) => {
-    if (!cardRef.current) return;
+    if (!cardRef.current || window.matchMedia("(prefers-reduced-motion: reduce), (pointer: coarse)").matches) return;
     const rect = cardRef.current.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
-    setMousePos({ x, y });
+    cardRef.current.style.setProperty("--mouse-x", `${x}%`);
+    cardRef.current.style.setProperty("--mouse-y", `${y}%`);
   }, []);
 
   const isWishlisted = isInWishlist(product.id);
-  const ratingVal = Number(product.rating) || 4.8;
+  const ratingVal = Number(product.rating);
   const rawReviews = Number(product.reviews) || 0;
-  const displayReviews = rawReviews > 0 ? `${rawReviews} reviews` : 'Verified Buyer Rating';
+  const hasRating = Number.isFinite(ratingVal) && ratingVal > 0 && ratingVal <= 5 && rawReviews > 0;
+  const displayReviews = `${rawReviews} reviews`;
 
   const cartItem = cart?.find((item) => item.id === product.id);
   const quantityInCart = cartItem?.quantity || 0;
 
   const displayName = cleanProductName(product.name);
   const basePrice = Number(product.price) || 0;
-  const originalPrice = product.originalPrice && Number(product.originalPrice) > basePrice
-    ? Number(product.originalPrice)
-    : Math.round(basePrice * 1.15);
-  const discountPercent = Math.max(5, Math.round((1 - basePrice / originalPrice) * 100));
+  const listedOriginalPrice = Number(product.originalPrice);
+  const originalPrice = Number.isFinite(listedOriginalPrice) && listedOriginalPrice > basePrice ? listedOriginalPrice : basePrice;
+  const discountPercent = basePrice > 0 && originalPrice > basePrice ? Math.round((1 - basePrice / originalPrice) * 100) : 0;
 
   // Dynamic modern category badge
-  const badgeLabel = product.badge || (
-    basePrice >= 1200 ? 'Wholesale Tier' :
-    product.category === 'oil' ? 'Agmark Certified' :
-    product.category === 'tea' ? 'Assam Estate' :
-    product.category === 'detergent' ? 'Bulk Savings' :
-    'Top Quality'
-  );
+  const badgeLabel = product.badge || null;
 
   const handleCardClick = useCallback(() => {
     if (typeof onQuickView === 'function') {
@@ -83,10 +77,13 @@ function ProductCard({ product, delay = 0, onQuickView }) {
       className="modern-product-card reveal"
       style={{
         transitionDelay: `${delay}s`,
-        '--mouse-x': `${mousePos.x}%`,
-        '--mouse-y': `${mousePos.y}%`
+        '--mouse-x': '50%',
+        '--mouse-y': '50%'
       }}
-      onMouseLeave={() => setMousePos({ x: 50, y: 50 })}
+      onMouseLeave={() => {
+        cardRef.current?.style.setProperty("--mouse-x", "50%");
+        cardRef.current?.style.setProperty("--mouse-y", "50%");
+      }}
       onMouseMove={handleMouseMove}
       onClick={handleCardClick}
       onKeyDown={(event) => {
@@ -102,9 +99,9 @@ function ProductCard({ product, delay = 0, onQuickView }) {
     >
       {/* Visual Image & Badge Container */}
       <div className="modern-card-visual">
-        <span className="modern-card-badge">
+        {badgeLabel && <span className="modern-card-badge">
           <Sparkles size={11} className="badge-sparkle" /> {badgeLabel}
-        </span>
+        </span>}
 
         <button
           type="button"
@@ -136,11 +133,11 @@ function ProductCard({ product, delay = 0, onQuickView }) {
       <div className="modern-card-body">
         <div className="modern-card-meta">
           <span className="modern-card-brand">{product.brand || 'Roshan Enterprises'}</span>
-          <div className="modern-card-rating" title={`${ratingVal} out of 5 stars`}>
+          {hasRating && <div className="modern-card-rating" title={`${ratingVal} out of 5 stars`}>
             <Star size={12} fill="#f59e0b" color="#f59e0b" />
             <span className="rating-num">{ratingVal.toFixed(1)}</span>
             <span className="rating-count">({displayReviews})</span>
-          </div>
+          </div>}
         </div>
 
         <h3 className="modern-card-title" title={displayName}>
