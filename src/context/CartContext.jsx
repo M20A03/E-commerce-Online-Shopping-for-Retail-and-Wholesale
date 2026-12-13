@@ -20,7 +20,8 @@ export const CartProvider = ({ children }) => {
   const [cart, setCart] = useState(() => {
     try {
       const savedCart = localStorage.getItem('luxe_cart');
-      return savedCart ? JSON.parse(savedCart) : [];
+      const parsed = savedCart ? JSON.parse(savedCart) : [];
+      return Array.isArray(parsed) ? parsed.filter(item=>item?.id&&Number.isSafeInteger(item.quantity)&&item.quantity>0&&item.quantity<=10000&&Number.isFinite(Number(item.price))&&Number(item.price)>0) : [];
     } catch {
       return [];
     }
@@ -38,12 +39,13 @@ export const CartProvider = ({ children }) => {
 
   const addToCart = useCallback((product, quantity = 1) => {
     if (!product?.id || !Number.isSafeInteger(quantity) || quantity < 1 || !Number.isFinite(Number(product.price)) || Number(product.price) <= 0) return;
+    if ((cart.find(item=>item.id===product.id)?.quantity||0)+quantity>10000) { addToast?.('Maximum 10,000 units per product. Contact the store for larger orders.','warning'); return; }
     setCart((prevCart) => {
       const existingItem = prevCart.find((item) => item.id === product.id);
       if (existingItem) {
         return prevCart.map((item) =>
           item.id === product.id
-            ? { ...item, quantity: item.quantity + quantity }
+            ? (item.quantity + quantity <= 10000 ? { ...item, ...product, quantity: item.quantity + quantity } : item)
             : item
         );
       }
@@ -53,7 +55,7 @@ export const CartProvider = ({ children }) => {
     if (addToast) {
       addToast(`Added ${product.name || product.title || 'item'} to cart!`, 'success');
     }
-  }, [addToast]);
+  }, [addToast,cart]);
 
   const removeFromCart = useCallback((productId) => {
     setCart((prevCart) => {
@@ -66,7 +68,7 @@ export const CartProvider = ({ children }) => {
   }, [addToast]);
 
   const updateQuantity = useCallback((productId, newQuantity) => {
-    if (!Number.isSafeInteger(newQuantity) || newQuantity < 1) return;
+    if (!Number.isSafeInteger(newQuantity) || newQuantity < 1 || newQuantity > 10000) return;
     setCart((prevCart) =>
       prevCart.map((item) =>
         item.id === productId ? { ...item, quantity: newQuantity } : item

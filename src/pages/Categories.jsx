@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
-import { useSearchParams, useParams, useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
-import ProductModal from '../components/ProductModal';
+import {searchCatalogue} from '../utils/catalogueSearch';
 import useProducts from '../hooks/useProducts';
 import useDebounce from '../hooks/useDebounce';
 import SEO from '../components/SEO';
@@ -10,8 +10,6 @@ import './Categories.css';
 
 const Categories = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const params = useParams();
-  const navigate = useNavigate();
 
   const activeCategory = searchParams.get('cat') || 'all';
   const initialSort = searchParams.get('sort') || 'featured';
@@ -25,14 +23,15 @@ const Categories = () => {
   }
   const debouncedSearchTerm = useDebounce(searchTerm, 250);
   const [sortBy, setSortBy] = useState(initialSort);
-  const [activeModalProduct, setActiveModalProduct] = useState(null);
+  const [brand, setBrand] = useState('all');
+  const [priceRange,setPriceRange] = useState('all');
 
   const { products, categories, isLoading, error } = useProducts();
   const [showCount, setShowCount] = useState(24);
 
   // The URL is the source of truth for shared links and back/forward navigation.
   useEffect(() => { setSortBy(initialSort); }, [initialSort]);
-  useEffect(() => { setShowCount(24); }, [activeCategory, debouncedSearchTerm, sortBy]);
+  useEffect(() => { setShowCount(24); }, [activeCategory, debouncedSearchTerm, sortBy, brand, priceRange]);
   const updateSearch = (value) => {
     setSearchTerm(value);
     setShowCount(24);
@@ -47,15 +46,6 @@ const Categories = () => {
     setSearchParams(prev => { const next = new URLSearchParams(prev); if (value !== 'featured') next.set('sort',value); else next.delete('sort'); return next; }, {replace:true});
   }, [setSearchParams]);
 
-  // Declaratively derive selected product from state or route param
-  const selectedProduct = useMemo(() => {
-    if (activeModalProduct) return activeModalProduct;
-    if (params.id && products.length > 0) {
-      return products.find((p) => String(p.id) === String(params.id)) || null;
-    }
-    return null;
-  }, [activeModalProduct, params.id, products]);
-
   const filteredProducts = useMemo(() => {
     if (activeCategory === 'all') {
       return products;
@@ -64,11 +54,9 @@ const Categories = () => {
   }, [activeCategory, products]);
 
   const visibleProducts = useMemo(() => {
-    const queryWords = debouncedSearchTerm.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    let next = filteredProducts.filter((product) => {
-      if (!queryWords.length) return true;
-      const text = `${product.name} ${product.description || ''} ${product.category || ''} ${product.brand || ''}`.toLowerCase();
-      return queryWords.every(word => text.includes(word));
+    let next = searchCatalogue(filteredProducts,debouncedSearchTerm).filter(product=>{
+      const price=Number(product.price);
+      return (brand==='all'||product.brand===brand) && (priceRange==='all'||(Number.isFinite(price)&&price>0&&(priceRange==='under100'?price<100:priceRange==='100to500'?price>=100&&price<=500:price>500)));
     });
 
     if (sortBy === 'price-low') {
@@ -77,12 +65,12 @@ const Categories = () => {
       next = [...next].sort((a, b) => Number(b.price) - Number(a.price));
     } else if (sortBy === 'name') {
       next = [...next].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-    } else {
+    } else if (!debouncedSearchTerm.trim()) {
       next = [...next].sort((a, b) => Number(b.featured || 0) - Number(a.featured || 0));
     }
 
     return next;
-  }, [filteredProducts, debouncedSearchTerm, sortBy]);
+  }, [filteredProducts, debouncedSearchTerm, sortBy, brand, priceRange]);
 
   const handleCategoryClick = useCallback((catId) => {
     setSearchParams((prev) => {
@@ -95,17 +83,6 @@ const Categories = () => {
       return next;
     });
   }, [setSearchParams]);
-
-  const handleOpenProductModal = useCallback((product) => {
-    setActiveModalProduct(product);
-  }, []);
-
-  const handleCloseProductModal = useCallback(() => {
-    setActiveModalProduct(null);
-    if (params.id) {
-      navigate('/categories', { replace: true });
-    }
-  }, [navigate, params.id]);
 
   const activeCategoryLabel = activeCategory === 'all' ? 'All Collections' : categories.find((c) => c.id === activeCategory)?.name || activeCategory;
 
@@ -231,9 +208,13 @@ const Categories = () => {
               </select>
             </div>
           </div>
+          <div className="re-catalogue-filters">
+            <label>Brand<select value={brand} onChange={e=>setBrand(e.target.value)}><option value="all">All brands</option>{[...new Set(products.map(p=>p.brand).filter(Boolean))].sort().map(b=><option key={b} value={b}>{b}</option>)}</select></label>
+            <label>Price range<select value={priceRange} onChange={e=>setPriceRange(e.target.value)}><option value="all">Any price</option><option value="under100">Under ₹100</option><option value="100to500">₹100–₹500</option><option value="over500">Above ₹500</option></select></label>
+            {(brand!=='all'||priceRange!=='all')&&<button type="button" onClick={()=>{setBrand('all');setPriceRange('all');}}>Clear filters</button>}
+          </div>
 
           {error && <div role="status" className="catalogue-notice">{products.length ? 'Showing saved catalogue data. Refresh for current prices.' : 'Catalogue unavailable. Please refresh and try again.'}</div>}
-          {params.id && !isLoading && !selectedProduct && <div role="status" className="catalogue-notice">This product is not in the current catalogue. Browse the available products below.</div>}
           {isLoading ? (
             <div className="categories-products-grid">
               {[...Array(6)].map((_, idx) => (
@@ -251,7 +232,6 @@ const Categories = () => {
                 <ProductCard
                   key={product.id}
                   product={product}
-                  onQuickView={handleOpenProductModal}
                 />
               ))}
             </div>
@@ -267,6 +247,7 @@ const Categories = () => {
                 onClick={() => {
                   setSearchTerm('');
                   setSortBy('featured');
+                  setBrand('all'); setPriceRange('all');
                   setSearchParams(new URLSearchParams(), {replace:true});
                 }}
               >
@@ -278,12 +259,7 @@ const Categories = () => {
         </main>
       </div>
 
-      {/* Intercepting Modal Route for Product Quick-View */}
-      <ProductModal
-        product={selectedProduct}
-        isOpen={Boolean(selectedProduct)}
-        onClose={handleCloseProductModal}
-      />
+
     </div>
   );
 };

@@ -7,6 +7,7 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
 import Logo from './Logo';
+import StoreSearch from './StoreSearch';
 import './GlassNavbar.css';
 
 const MagneticButton = React.memo(({ children, className = '', onClick, ariaLabel, buttonRef }) => {
@@ -65,7 +66,6 @@ const GlassNavbar = ({ theme, toggleTheme, onCartClick, cartButtonRef }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [headerQuery, setHeaderQuery] = useState('');
   const [authOpen, setAuthOpen] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
@@ -254,16 +254,7 @@ const GlassNavbar = ({ theme, toggleTheme, onCartClick, cartButtonRef }) => {
           </div>
         </div>
 
-        <form className="re-header-search" role="search" aria-label="Store search" onSubmit={event => {
-          event.preventDefault();
-          const q = headerQuery.trim();
-          navigate('/categories' + (q ? '?q=' + encodeURIComponent(q) : ''));
-          setMobileOpen(false);
-        }}>
-          <Search size={18} aria-hidden="true" />
-          <input type="search" aria-label="Search all products" placeholder="Search products, oils, tea…" value={headerQuery} onChange={event => setHeaderQuery(event.target.value)} maxLength={120} enterKeyHint="search" />
-          <button type="submit" aria-label="Submit store search">Search</button>
-        </form>
+        <StoreSearch onSearch={()=>setMobileOpen(false)} />
 
         <AnimatePresence>
           {mobileOpen && (
