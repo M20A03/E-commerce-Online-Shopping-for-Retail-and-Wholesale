@@ -110,7 +110,7 @@ export default function Home() {
   );
 
   useEffect(() => {
-    if (isShowcasePaused) return undefined;
+    if (isShowcasePaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
 
     const timer = window.setInterval(() => {
       setActive((prev) => (prev + 1) % slides.length);
@@ -158,6 +158,7 @@ export default function Home() {
   };
 
   const handleHeroMove = (event) => {
+    if (!window.matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches) return;
     const el = heroRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -174,6 +175,7 @@ export default function Home() {
   };
 
   const handleHeroClick = (event) => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || event.target.closest?.('a,button,input')) return;
     const el = heroRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -275,7 +277,7 @@ export default function Home() {
         <div className="dhv2-container dhv2-hero-grid">
           <div className="dhv2-copy reveal-left">
             <p className="dhv2-kicker">Roshan Enterprises • Dhanbad, Jharkhand</p>
-            <h1>Premium Retail & Wholesale Essentials Delivered to Your Doorstep</h1>
+            <h1>Everyday essentials. Better buying.</h1>
             <p>
               Shop authentic cooking oils, premium Assam tea, dishwashing supplies, and household laundry essentials at unbeatable wholesale prices.
             </p>
@@ -526,7 +528,7 @@ function FlagshipSpatialDeck() {
   const items = [["Cooking oils","/images/showcase_cooking_oils.jpg","/categories"],["Assam & Darjeeling teas","/images/showcase_assam_tea.jpg","/categories"],["Household supplies","/images/showcase_household_cleaning.jpg","/categories"]];
   const [active, setActive] = useFlagshipDeckState(0);
   const move = (delta) => setActive(i => (i + delta + items.length) % items.length);
-  return <section className="flagship-deck" aria-label="Explore the essentials">
+  return <section className="flagship-deck" aria-label="Browse the collections">
     <style>{".flagship-deck{--deck-bg:#14261e;--deck-fg:#f5f2e9;--deck-accent:#d9c393;position:relative;isolation:isolate;background:var(--deck-bg);color:var(--deck-fg);padding:clamp(38px,7vw,94px) max(18px,5vw);overflow:hidden;text-align:center}.flagship-deck__eyebrow{color:var(--deck-accent);font-size:.72rem;letter-spacing:.18em;font-weight:700;text-transform:uppercase}.flagship-deck h2{font-size:clamp(2rem,5vw,4.4rem);font-weight:650;line-height:1.05;letter-spacing:-.045em;margin:.6rem auto 1.8rem;max-width:17ch;color:inherit}.flagship-deck__scene{position:relative;width:min(100%,900px);height:clamp(200px,39vw,390px);margin:0 auto;perspective:1100px;isolation:isolate}.flagship-deck__card{position:absolute;inset:0;margin:auto;width:min(64%,480px);height:80%;transform-style:preserve-3d;transition:transform 650ms cubic-bezier(.2,.75,.22,1),opacity 400ms;pointer-events:none;border-radius:12px;box-shadow:0 18px 55px #0004;background:var(--deck-bg);overflow:hidden;border:1px solid #8885}.flagship-deck__card img{width:100%;height:100%;object-fit:contain;display:block}.flagship-deck__controls{display:flex;align-items:center;justify-content:center;gap:clamp(14px,4vw,38px);margin-top:12px}.flagship-deck__controls button{border:1px solid currentColor;background:transparent;color:inherit;border-radius:50%;width:46px;height:46px;font-size:1.4rem;cursor:pointer;transition:background 180ms,color 180ms}.flagship-deck__controls button:hover{background:var(--deck-fg);color:var(--deck-bg)}.flagship-deck__controls button:focus-visible,.flagship-deck__link:focus-visible{outline:3px solid var(--deck-accent);outline-offset:5px}.flagship-deck__caption{display:grid;gap:4px;min-width:0;font-weight:650}.flagship-deck__caption small{color:var(--deck-accent);font-size:.75rem;letter-spacing:.12em}.flagship-deck__link{display:inline-block;color:inherit;text-decoration:underline;text-underline-offset:5px;margin-top:22px;font-size:.9rem}.flagship-deck__hint{font-size:.78rem;opacity:.8;margin-top:12px}.flagship-deck__scene:focus-visible{outline:2px solid var(--deck-accent)}@media(max-width:600px){.flagship-deck__card{width:76%;height:76%;border-radius:9px}.flagship-deck__scene{height:clamp(185px,55vw,320px)}}@media(prefers-reduced-motion:reduce){.flagship-deck__card,.flagship-deck__controls button{transition:none!important}.flagship-deck__card{transform:none!important}.flagship-deck__card[aria-hidden=true]{visibility:hidden}}"}</style>
     <p className="flagship-deck__eyebrow">THE COLLECTION</p><h2>Explore the essentials</h2>
     <div className="flagship-deck__scene" aria-hidden="true">
