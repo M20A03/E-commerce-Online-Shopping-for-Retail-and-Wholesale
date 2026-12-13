@@ -13,7 +13,7 @@ const MotionDiv = motion.div;
 const FREE_SHIPPING_THRESHOLD = 500;
 
 const CartDrawer = ({ isOpen, onClose }) => {
-  const { cart, removeFromCart, updateQuantity, getCartTotal } = useCart();
+  const { cart, removeFromCart, updateQuantity, getCartTotal, calculateTieredPrice } = useCart();
   const { user } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
@@ -108,7 +108,7 @@ const CartDrawer = ({ isOpen, onClose }) => {
                   className="cart-drawer__thumb"
                   loading="lazy"
                   decoding="async"
-                  onError={(e) => handleImageError(e, '/products/t1.jpg')}
+                  onError={(e) => handleImageError(e)}
                 />
                 <div className="cart-drawer__item-body">
                   <div className="cart-drawer__item-top">
@@ -148,7 +148,7 @@ const CartDrawer = ({ isOpen, onClose }) => {
                       </button>
                     </div>
                     <strong className="cart-drawer__item-line-total">
-                      ₹{(Number(item.price) * item.quantity).toFixed(2)}
+                      ₹{calculateTieredPrice(item.price,item.quantity).total.toFixed(2)}
                     </strong>
                   </div>
                 </div>

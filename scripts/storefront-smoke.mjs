@@ -13,6 +13,9 @@ try{
    }
   });
   const page=await context.newPage();
+  const runtimeErrors=[];
+  page.on('pageerror',error=>runtimeErrors.push(error.message));
+  page.on('console',message=>{if(message.type()==='error'&&message.text().includes('Uncaught component render error:'))runtimeErrors.push(message.text());});
   await page.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
   await page.getByRole('heading',{name:/Everyday essentials/i}).waitFor({timeout:20000});
   const search=page.getByRole('searchbox',{name:'Search all products'});
@@ -30,6 +33,7 @@ try{
   await page.getByRole('searchbox',{name:'Search catalogue'}).fill('tea');
   assert.equal(await page.getByRole('searchbox',{name:'Search catalogue'}).inputValue(),'tea');
   assert.equal(await page.getByRole('heading',{name:'Something went wrong'}).count(),0);
+  assert.deepEqual(runtimeErrors,[], 'Unexpected runtime errors at '+width+'px');
   console.log('Storefront smoke passed at '+width+'px');
   await context.close();
  }

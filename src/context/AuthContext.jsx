@@ -55,7 +55,8 @@ export const AuthProvider = ({ children }) => {
       lastName: extraData.lastName || derived.lastName,
       photoURL: firebaseUser.photoURL || extraData.photoURL || '',
       isAdmin: extraData.isAdmin || false,
-      ...extraData
+      ...extraData,
+      id: firebaseUser.uid
     };
   }, []);
 
@@ -71,7 +72,8 @@ export const AuthProvider = ({ children }) => {
       lastName: profileData.lastName || derived.lastName || '',
       photoURL: firebaseUser.photoURL || '',
       updatedAt: new Date().toISOString(),
-      ...profileData
+      ...profileData,
+      uid: firebaseUser.uid
     };
 
     if (!existingDoc.exists()) {
@@ -114,7 +116,7 @@ export const AuthProvider = ({ children }) => {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       const result = await signInWithPopup(auth, provider);
-      await upsertUserProfile(result.user);
+      try { await upsertUserProfile(result.user); } catch (error) { console.warn('Account profile sync unavailable:',error?.code || 'unknown'); }
       if (addToast) addToast(`Welcome back, ${result.user.displayName || 'User'}!`, 'success');
       return { success: true };
     } catch (error) {

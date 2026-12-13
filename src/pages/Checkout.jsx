@@ -198,7 +198,8 @@ const Checkout = () => {
     submitting.current = true;
     setIsProcessing(true);
 
-    const generatedId = orderReference.current || `RE-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().toUpperCase()}`;
+    const randomPart = globalThis.crypto?.randomUUID?.() || Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), n=>n.toString(16).padStart(2,'0')).join('');
+    const generatedId = orderReference.current || `RE-${Date.now().toString(36).toUpperCase()}-${randomPart.toUpperCase()}`;
     orderReference.current = generatedId;
     const isCOD = paymentMethod === 'cod';
 
@@ -266,11 +267,11 @@ const Checkout = () => {
         confirmedId = result.orderNumber || result.orderId;
       } else {
         const reference = doc(db, 'orders', generatedId);
-        const existing = await getDoc(reference);
-        if (existing.exists()) {
-          if (existing.data().userId !== auth.currentUser.uid) throw new Error('Order reference unavailable.');
-        } else {
-          await setDoc(reference, orderPayload);
+        // A missing document cannot be read under owner-only Firestore rules.
+        // Try creating first; only confirm a retry after reading an existing owned order.
+        try { await setDoc(reference, orderPayload); } catch (writeError) {
+          const existing = await getDoc(reference);
+          if (!existing.exists() || existing.data().userId !== auth.currentUser.uid || Math.abs(Number(existing.data().total)-finalTotal)>0.01) throw writeError;
         }
       }
       setPlacedOrderId(confirmedId);

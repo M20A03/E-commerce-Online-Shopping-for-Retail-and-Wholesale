@@ -10,6 +10,7 @@ import { useToast } from './ToastContext';
  *  - 100+ units: 20% bulk wholesale discount
  */
 import { calculateTieredPrice } from '../utils/pricing';
+import { normalizeCatalogue } from '../utils/normalizeCatalogue';
 export { calculateTieredPrice };
 
 const CartContext = createContext();
@@ -21,7 +22,7 @@ export const CartProvider = ({ children }) => {
     try {
       const savedCart = localStorage.getItem('luxe_cart');
       const parsed = savedCart ? JSON.parse(savedCart) : [];
-      return Array.isArray(parsed) ? parsed.filter(item=>item?.id&&Number.isSafeInteger(item.quantity)&&item.quantity>0&&item.quantity<=10000&&Number.isFinite(Number(item.price))&&Number(item.price)>0) : [];
+      return normalizeCatalogue(parsed).filter(item=>Number.isSafeInteger(item.quantity)&&item.quantity>0&&item.quantity<=10000&&Number.isFinite(item.price)&&item.price>0);
     } catch {
       return [];
     }
@@ -58,14 +59,10 @@ export const CartProvider = ({ children }) => {
   }, [addToast,cart]);
 
   const removeFromCart = useCallback((productId) => {
-    setCart((prevCart) => {
-      const filtered = prevCart.filter((item) => item.id !== productId);
-      if (filtered.length < prevCart.length && addToast) {
-        addToast('Item removed from cart.', 'info');
-      }
-      return filtered;
-    });
-  }, [addToast]);
+    if (!cart.some(item=>item.id===productId)) return;
+    setCart(prevCart=>prevCart.filter(item=>item.id!==productId));
+    addToast?.('Item removed from cart.', 'info');
+  }, [addToast,cart]);
 
   const updateQuantity = useCallback((productId, newQuantity) => {
     if (!Number.isSafeInteger(newQuantity) || newQuantity < 1 || newQuantity > 10000) return;

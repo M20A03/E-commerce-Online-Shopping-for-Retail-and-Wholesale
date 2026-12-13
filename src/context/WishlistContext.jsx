@@ -1,6 +1,7 @@
 // IMPROVEMENT: Memoized WishlistContext with useCallback/useMemo and toast feedback
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useToast } from './ToastContext';
+import { normalizeCatalogue } from '../utils/normalizeCatalogue';
 
 const WishlistContext = createContext();
 
@@ -11,7 +12,7 @@ export const WishlistProvider = ({ children }) => {
     try {
       const savedWishlist = localStorage.getItem('roshan_wishlist');
       const parsed = savedWishlist ? JSON.parse(savedWishlist) : [];
-      return Array.isArray(parsed) ? parsed.filter(item=>item && typeof item==='object' && item.id) : [];
+      return normalizeCatalogue(parsed);
     } catch {
       return [];
     }
@@ -28,22 +29,16 @@ export const WishlistProvider = ({ children }) => {
   }, [wishlistItems]);
 
   const addToWishlist = useCallback((product) => {
-    setWishlistItems((prev) => {
-      if (prev.some((item) => item.id === product.id)) return prev;
-      if (addToast) addToast(`${product.name || 'Product'} added to wishlist!`, 'success');
-      return [...prev, product];
-    });
-  }, [addToast]);
+    if (!product?.id || wishlistItems.some(item=>item.id===product.id)) return;
+    setWishlistItems(prev=>prev.some(item=>item.id===product.id)?prev:[...prev,product]);
+    addToast?.(`${product.name || 'Product'} added to wishlist!`, 'success');
+  }, [addToast,wishlistItems]);
 
   const removeFromWishlist = useCallback((productId) => {
-    setWishlistItems((prev) => {
-      const newWishlist = prev.filter((item) => item.id !== productId);
-      if (newWishlist.length < prev.length && addToast) {
-        addToast('Item removed from wishlist.', 'info');
-      }
-      return newWishlist;
-    });
-  }, [addToast]);
+    if (!wishlistItems.some(item=>item.id===productId)) return;
+    setWishlistItems(prev=>prev.filter(item=>item.id!==productId));
+    addToast?.('Item removed from wishlist.', 'info');
+  }, [addToast,wishlistItems]);
 
   const toggleWishlist = useCallback((product) => {
     if (wishlistItems.some((item) => item.id === product.id)) {

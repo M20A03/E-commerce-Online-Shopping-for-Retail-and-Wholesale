@@ -8,6 +8,7 @@ import {optimizeImageUrl,handleImageError} from '../utils/imageOptimizer';
 import SEO from '../components/SEO';
 import ProductCard from '../components/ProductCard';
 import useProducts from '../hooks/useProducts';
+import {normalizeCatalogue} from '../utils/normalizeCatalogue';
 import {Heart,Minus,Plus,ArrowLeft,Share2} from 'lucide-react';
 const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
 export default function ProductDetail(){
@@ -25,7 +26,7 @@ function ProductPage({id}){
  useEffect(()=>{
    if(!id||id.includes('/'))return;
    return onSnapshot(doc(db,'products',id),snapshot=>{
-     const product=snapshot.exists()?{...snapshot.data(),id:snapshot.id}:null;
+     const product=snapshot.exists()?normalizeCatalogue([{...snapshot.data(),id:snapshot.id}])[0]||null:null;
      setRecord({status:'ready',product:product?.isActive===false?null:product});
    },()=>setRecord({status:'error',product:null}));
  },[id]);
@@ -34,7 +35,7 @@ function ProductPage({id}){
    if(!product)return;
    try{const stored=JSON.parse(localStorage.getItem('lumi-recently-viewed')||'[]'); const ids=Array.isArray(stored)?stored:[];localStorage.setItem('lumi-recently-viewed',JSON.stringify([product.id,...ids.filter(x=>x!==product.id)].slice(0,12)));}catch{/* storage may be unavailable */}
  },[product]);
- if(!product)return <section className="container section"><SEO title="Product details" canonicalPath={'/products/'+encodeURIComponent(id||'')} noindex/><Link to="/categories">Back to shop</Link><h1>{record.status==='loading'?'Loading product…':record.status==='error'?'Product unavailable':'Product not found'}</h1><p>{record.status==='loading'?'Fetching current catalogue information.':'Please return to the catalogue or try again.'}</p></section>;
+ if(!product)return <section className="container section"><SEO title="Product details" canonicalPath={'/products/'+encodeURIComponent(id||'')} noindex/><Link to="/categories">Back to shop</Link><h1>{!id||id.includes('/')?'Product not found':record.status==='loading'?'Loading product…':record.status==='error'?'Product unavailable':'Product not found'}</h1><p>{id&&!id.includes('/')&&record.status==='loading'?'Fetching current catalogue information.':'Please return to the catalogue or try again.'}</p></section>;
  const images=[...new Set([...(Array.isArray(product.images)?product.images:[]),product.image].filter(x=>typeof x==='string'&&x.trim()))];
  const price=Number(product.price), validPrice=Number.isFinite(price)&&price>0;
  const inCart=Number(cart.find(item=>item.id===id)?.quantity||0);

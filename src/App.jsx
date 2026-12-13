@@ -26,7 +26,7 @@ function GlobalScrollObserver() {
   useEffect(() => {
     const revealSelector = '.reveal, .reveal-left, .reveal-right, .reveal-scale';
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? true;
     const observer = !reducedMotion && 'IntersectionObserver' in window
       ? new IntersectionObserver(entries => {
           for (const entry of entries) {
@@ -44,6 +44,7 @@ function GlobalScrollObserver() {
       }
     };
     document.querySelectorAll(revealSelector).forEach(watch);
+    if (typeof MutationObserver !== 'function') return () => observer?.disconnect();
     const mutations = new MutationObserver(records => {
       for (const record of records) {
         for (const node of record.addedNodes) {
