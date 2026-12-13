@@ -27,8 +27,7 @@ import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
   ORDER_STEP_KEYS,
-  normalizeOrderStatus,
-  getOrderStepIndex
+  normalizeOrderStatus
 } from '../utils/orderLifecycle';
 import './OrderHistory.css';
 
@@ -46,6 +45,8 @@ const OrderHistory = () => {
   const [statusFilter, setStatusFilter] = useState(urlStatus ? urlStatus.toLowerCase() : 'all');
   const [searchQuery, setSearchQuery] = useState(urlOrderId || '');
   const [copiedId, setCopiedId] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer); }, []);
 
   useEffect(() => {
     if (urlOrderId) {
@@ -181,16 +182,17 @@ const OrderHistory = () => {
     if (order.eta) {
       return { dateText: order.eta, daysText: 'Dynamic Pincode Window' };
     }
+    if (!order.estimatedDeliveryDate && !order.date) return {dateText:'Not available', daysText:'Awaiting update'};
     const sourceDate = order.estimatedDeliveryDate
       ? new Date(order.estimatedDeliveryDate)
-      : new Date(new Date(order.date || Date.now()).getTime() + 3 * 24 * 60 * 60 * 1000);
+      : new Date(new Date(order.date || 0).getTime() + 3 * 24 * 60 * 60 * 1000);
 
-    const daysLeft = Math.ceil((sourceDate.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+    const daysLeft = Math.ceil((sourceDate.getTime() - now) / (24 * 60 * 60 * 1000));
 
     if (daysLeft <= 0) {
       return {
         dateText: sourceDate.toLocaleDateString('en-IN'),
-        daysText: 'Expected today'
+        daysText: 'Estimated date reached — check current status'
       };
     }
 
@@ -300,7 +302,6 @@ const OrderHistory = () => {
             const isExpanded = expandedOrderId === order.id;
             const deliveryMeta = getDeliveryMeta(order);
             const canonical = normalizeOrderStatus(order.status);
-            const stepIndex = getOrderStepIndex(canonical);
 
             return (
               <div key={order.id || index} className="order-card-modern">
@@ -321,7 +322,7 @@ const OrderHistory = () => {
                     </div>
                     <div className="order-date-text">
                       <Calendar size={13} />
-                      <span>{new Date(order.date || Date.now()).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+                      <span>{order.date ? new Date(order.date).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Date unavailable'}</span>
                     </div>
                   </div>
 

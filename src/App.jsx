@@ -17,7 +17,7 @@ import CartDrawer from './components/CartDrawer';
 import ToastContainer from './components/ToastContainer';
 import CookieConsent from './components/CookieConsent';
 import BrandLoader from './components/BrandLoader';
-import WelcomeSplash from './components/WelcomeSplash';
+import './styles/premium-commerce.css';
 
 // Global Scroll Observer for smooth reveals
 function GlobalScrollObserver() {
@@ -106,9 +106,8 @@ const AppContent = () => {
   }, []);
 
   return (
-    <div className="app-container">
-      <WelcomeSplash />
-      <div className="ambient-glow" aria-hidden="true" />
+    <div className={`app-container ${location.pathname === "/checkout" ? "re-checkout-route" : ""}`}>
+      <a href="#main-content" className="re-skip-link">Skip to content</a>
       <GlobalScrollObserver />
       <ScrollToTop />
 
@@ -121,7 +120,7 @@ const AppContent = () => {
         }}
       />
 
-      <main className="main-content">
+      <main className="main-content" id="main-content">
         <Suspense
           fallback={<BrandLoader message="Loading Roshan Enterprises..." />}
         >

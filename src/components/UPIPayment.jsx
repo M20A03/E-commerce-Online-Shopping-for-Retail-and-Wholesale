@@ -10,7 +10,6 @@ const UPI_RECEIVER_NAME = 'Roshan Enterprises';
 const UPIPayment = ({
   amount,
   lockedAmount,
-  customerName = UPI_RECEIVER_NAME,
   onPaymentConfirm,
   isProcessing = false
 }) => {

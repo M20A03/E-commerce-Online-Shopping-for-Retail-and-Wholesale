@@ -78,7 +78,7 @@ const TrackOrder = () => {
         dateStyle: 'medium',
         timeStyle: 'short'
       });
-    } catch (e) {
+    } catch {
       return String(ts);
     }
   };
@@ -275,74 +275,6 @@ const TrackOrder = () => {
       return;
     }
 
-    // 3. Fallback for interactive demo codes
-    if (cleanCode.length >= 6) {
-      let simStatus = ORDER_STATUSES.ORDER_PLACED;
-      let simLoc = 'Roshan Central Order Desk, Dhanbad';
-      let simEta = 'Processing';
-      let simDesc = 'Order received and inventory allocated.';
-
-      if (cleanCode.includes('DELIV')) {
-        simStatus = ORDER_STATUSES.DELIVERED;
-        simLoc = 'Delivered to Destination, Dhanbad';
-        simEta = 'Delivered Today';
-        simDesc = 'Package delivered successfully. Thank you for shopping with Roshan Enterprises!';
-      } else if (cleanCode.includes('OUT')) {
-        simStatus = ORDER_STATUSES.OUT_FOR_DELIVERY;
-        simLoc = 'Roshan Express Courier (Local Van - Dhanbad)';
-        simEta = 'Arriving today by 6:00 PM';
-        simDesc = 'Package is out with your delivery partner for final handover.';
-      } else if (cleanCode.includes('DISPATCH') || cleanCode.includes('TRANS')) {
-        simStatus = ORDER_STATUSES.DISPATCHED;
-        simLoc = 'Roshan Fulfillment Center Hub, Dhanbad';
-        simEta = 'Expected tomorrow';
-        simDesc = 'Shipment has departed warehouse and handed over to local rider.';
-      } else if (cleanCode.includes('PACK')) {
-        simStatus = ORDER_STATUSES.PACKED;
-        simLoc = 'Satyam Nagar Fulfillment Center, Dhanbad';
-        simEta = 'Dispatching within 4 hours';
-        simDesc = 'Items quality checked, packed in secure tamper-proof box, and scheduled for pickup.';
-      } else if (cleanCode.includes('CONFIRM')) {
-        simStatus = ORDER_STATUSES.CONFIRMED;
-        simLoc = 'Roshan Finance & Order Verification Desk';
-        simEta = 'Processing for packaging';
-        simDesc = 'Payment confirmed. Warehouse team preparing items for packaging.';
-      }
-
-      const stepIdx = getOrderStepIndex(simStatus);
-
-      setResult({
-        isReal: false,
-        isSimulated: true,
-        orderId: cleanCode,
-        status: ORDER_STATUS_LABELS[simStatus] || simStatus,
-        canonicalStatus: simStatus,
-        isCancelled: false,
-        location: simLoc,
-        eta: simEta,
-        currentStep: stepIdx,
-        details: simDesc,
-        dispatchInfo: {
-          courierName: 'Roshan Express Local',
-          trackingNumber: cleanCode,
-          riderContact: '+91 7004634675',
-          dispatchDate: new Date().toISOString()
-        },
-        timeline: [
-          {
-            status: simStatus,
-            label: ORDER_STATUS_LABELS[simStatus] || simStatus,
-            timestamp: new Date().toISOString(),
-            description: simDesc,
-            location: simLoc
-          }
-        ]
-      });
-      setLoading(false);
-      if (addToast) addToast(`Simulated status: ${ORDER_STATUS_LABELS[simStatus]}`, 'info');
-      return;
-    }
-
     // 4. Not found
     setResult({
       error: `No active order found for "${raw}". Please check your order reference ID or mobile number and try again.`
@@ -353,10 +285,9 @@ const TrackOrder = () => {
 
   // Auto-search if URL has ID
   useEffect(() => {
-    if (urlId) {
-      setTrackingCode(urlId);
-      performLookup(urlId);
-    }
+    if (!urlId) return;
+    const timer = setTimeout(() => {setTrackingCode(urlId); performLookup(urlId);},0);
+    return () => clearTimeout(timer);
   }, [urlId, performLookup]);
 
   const handleTrackSubmit = (e) => {

@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Monitor, ChevronRight, Home, LogOut, Moon, ShoppingCart, Sun, User, X, Search, Menu, Heart, Shield } from 'lucide-react';
+import { Monitor, ChevronRight, Home, LogOut, Moon, Package, ShoppingCart, Sun, User, X, Search, Menu, Heart, Shield } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
@@ -158,7 +158,7 @@ const GlassNavbar = ({ theme, toggleTheme, onCartClick, cartButtonRef }) => {
           >
             <Search size={15} className="glass-navbar__search-icon" />
             <span className="glass-navbar__search-text">Search products, oils, tea...</span>
-            <kbd className="glass-navbar__kbd">⌘K</kbd>
+            
           </button>
 
           <nav className="glass-navbar__links" aria-label="Primary navigation">
@@ -275,15 +275,16 @@ const GlassNavbar = ({ theme, toggleTheme, onCartClick, cartButtonRef }) => {
             >
               <div className="glass-navbar__mobile-stack">
                 {navLinks.map((link) => (
-                  <Link key={link.to} to={link.to} className="glass-button glass-button--soft glass-navbar__mobile-link">
+                  <Link key={link.to} to={link.to} onClick={() => setMobileOpen(false)} className="glass-button glass-button--soft glass-navbar__mobile-link">
                     {link.label}
                     <ChevronRight size={16} />
                   </Link>
                 ))}
-                <button type="button" className="glass-button glass-button--soft glass-navbar__mobile-action" onClick={onCartClick}>
+                <button type="button" className="glass-button glass-button--soft glass-navbar__mobile-action" onClick={() => {setMobileOpen(false); onCartClick();}}>
                   <ShoppingCart size={16} />
                   Cart {cartCount > 0 ? `(${cartCount})` : ''}
                 </button>
+                <Link to="/wishlist" className="glass-button glass-button--soft glass-navbar__mobile-action" onClick={()=>setMobileOpen(false)}><Heart size={16}/> Wishlist</Link>
                 <button type="button" className="glass-button glass-button--soft glass-navbar__mobile-action" onClick={toggleTheme}>
                   {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
                   Toggle theme
@@ -386,18 +387,15 @@ const GlassNavbar = ({ theme, toggleTheme, onCartClick, cartButtonRef }) => {
           <Search size={22} />
           <span>Shop</span>
         </Link>
-        <button type="button" className="glass-navbar__bottom-nav-item" onClick={onCartClick}>
+        <Link to="/wholesale" className={`glass-navbar__bottom-nav-item ${location.pathname === "/wholesale" ? "is-active" : ""}`}><Package size={22}/><span>Bulk</span></Link>
+        <button type="button" className="glass-navbar__bottom-nav-item" onClick={() => {setMobileOpen(false); onCartClick();}}>
           <div className="glass-navbar__bottom-nav-icon-wrap">
             <ShoppingCart size={22} />
             {cartCount > 0 && <span className="glass-navbar__badge glass-navbar__badge--bottom">{cartCount}</span>}
           </div>
           <span>Cart</span>
         </button>
-        <Link to="/account" className={`glass-navbar__bottom-nav-item ${location.pathname === '/account' ? 'is-active' : ''}`}>
-          <User size={22} />
-          <span>Account</span>
-        </Link>
-        <button type="button" className={`glass-navbar__bottom-nav-item ${mobileOpen ? 'is-active' : ''}`} onClick={() => setMobileOpen((value) => !value)}>
+        <button type="button" className={`glass-navbar__bottom-nav-item ${mobileOpen ? 'is-active' : ''}`} aria-expanded={mobileOpen} onClick={() => setMobileOpen((value) => !value)}>
           <Menu size={22} />
           <span>Menu</span>
         </button>

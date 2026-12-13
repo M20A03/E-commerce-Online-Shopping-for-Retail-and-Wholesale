@@ -59,7 +59,7 @@ export function normalizeOrderStatus(status) {
  * @param {string} [params.notes]
  * @returns {Array<object>} Timeline events
  */
-export function createInitialOrderTimeline({ paymentMethod = 'cod', notes = '' } = {}) {
+export function createInitialOrderTimeline({ paymentMethod = 'cod' } = {}) {
   const now = new Date().toISOString();
   const isUPI = paymentMethod === 'upi';
 

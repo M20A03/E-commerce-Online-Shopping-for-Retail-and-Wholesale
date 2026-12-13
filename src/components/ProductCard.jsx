@@ -1,6 +1,6 @@
 import React, { useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShoppingBag, Check, Heart, Star, Sparkles } from 'lucide-react';
+import { ShoppingBag, Check, Heart, Star } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useReveal } from '../hooks/useReveal';
@@ -42,7 +42,8 @@ function ProductCard({ product, delay = 0, onQuickView }) {
   const quantityInCart = cartItem?.quantity || 0;
 
   const displayName = cleanProductName(product.name);
-  const basePrice = Number(product.price) || 0;
+  const basePrice = Number(product.price);
+  const validPrice = Number.isFinite(basePrice) && basePrice > 0;
   const listedOriginalPrice = Number(product.originalPrice);
   const originalPrice = Number.isFinite(listedOriginalPrice) && listedOriginalPrice > basePrice ? listedOriginalPrice : basePrice;
   const discountPercent = basePrice > 0 && originalPrice > basePrice ? Math.round((1 - basePrice / originalPrice) * 100) : 0;
@@ -100,13 +101,14 @@ function ProductCard({ product, delay = 0, onQuickView }) {
       {/* Visual Image & Badge Container */}
       <div className="modern-card-visual">
         {badgeLabel && <span className="modern-card-badge">
-          <Sparkles size={11} className="badge-sparkle" /> {badgeLabel}
+          {badgeLabel}
         </span>}
 
         <button
           type="button"
           className={`modern-card-wishlist ${isWishlisted ? 'is-wishlisted' : ''}`}
           onClick={handleToggleWishlist}
+          aria-pressed={isWishlisted}
           aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
         >
           <Heart size={16} fill={isWishlisted ? 'currentColor' : 'none'} />
@@ -118,7 +120,7 @@ function ProductCard({ product, delay = 0, onQuickView }) {
             alt={displayName}
             loading="lazy"
             decoding="async"
-            onError={(e) => handleImageError(e, '/products/t1.jpg')}
+            onError={(e) => handleImageError(e)}
           />
         </div>
 
@@ -147,7 +149,7 @@ function ProductCard({ product, delay = 0, onQuickView }) {
         {/* Pricing Row */}
         <div className="modern-card-pricing-row">
           <div className="modern-price-group">
-            <span className="modern-current-price">₹{basePrice.toLocaleString('en-IN')}</span>
+            <span className="modern-current-price">{validPrice ? `₹${basePrice.toLocaleString("en-IN")}` : "Price on request"}</span>
             {originalPrice > basePrice && (
               <span className="modern-mrp-price">₹{originalPrice.toLocaleString('en-IN')}</span>
             )}
@@ -158,6 +160,7 @@ function ProductCard({ product, delay = 0, onQuickView }) {
             type="button"
             className={`modern-add-button ${quantityInCart > 0 ? 'is-added' : ''}`}
             onClick={handleAddToCart}
+            disabled={!validPrice}
             aria-label={`Add ${displayName} to shopping cart`}
           >
             {quantityInCart > 0 ? (
