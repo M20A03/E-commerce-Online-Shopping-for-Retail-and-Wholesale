@@ -69,6 +69,20 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
 
+      - name: Install browser smoke-test tools
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+
+      - name: Check desktop and mobile storefront navigation
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/roshan-preview.log 2>&1 &
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/storefront-smoke.mjs
+
       - name: Archive Production Artifacts
         uses: actions/upload-artifact@v4
         with:
