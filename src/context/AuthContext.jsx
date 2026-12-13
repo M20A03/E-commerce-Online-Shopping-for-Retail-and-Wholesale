@@ -48,7 +48,6 @@ export const AuthProvider = ({ children }) => {
     const sourceDisplayName = extraData.displayName || firebaseUser.displayName || '';
     const derived = splitName(sourceDisplayName);
     return {
-      id: firebaseUser.uid,
       email: firebaseUser.email || extraData.email || '',
       displayName: sourceDisplayName,
       firstName: extraData.firstName || derived.firstName,
