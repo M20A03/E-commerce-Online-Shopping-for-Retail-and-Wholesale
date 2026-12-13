@@ -727,3 +727,16 @@
   background-color: rgba(255, 255, 255, 0.1);
   border-color: var(--text-inverse);
 }
+
+/* A catalog-led, industrial editorial storefront, rather than a software landing page. */
+.dhv2-hero{background:var(--bg-surface-subtle);padding-block:clamp(44px,7vw,104px)}
+.dhv2-copy h1{font-size:clamp(2.65rem,5.4vw,5rem);line-height:1.035;letter-spacing:-.05em;font-weight:720;text-wrap:balance}
+.dhv2-copy p{max-width:50ch;line-height:1.7}
+.dhv2-kicker{letter-spacing:.16em}
+.dhv2-btn{border-radius:5px;min-height:48px;font-weight:650}
+.dhv2-hero-banner-container{border-radius:6px;box-shadow:none}
+.dhv2-signal,.dhv2-feature,.dhv2-carousel-card,.dhv2-journey-card{box-shadow:none;border-radius:6px}
+.dhv2-carousel-head h2,.dhv2-section-head-row h2,.dhv2-journey h2,.dhv2-final-card h2{font-size:clamp(1.85rem,3.6vw,3.1rem);letter-spacing:-.045em;line-height:1.1;font-weight:650}
+.dhv2-weekly-deals,.dhv2-product-carousel{margin-block:clamp(36px,6vw,76px)}
+.dhv2-feature-grid{gap:1px}
+@media(min-width:900px){.dhv2-hero-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:clamp(24px,5vw,72px)}}
