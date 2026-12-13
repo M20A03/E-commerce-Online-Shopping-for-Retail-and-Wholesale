@@ -48,18 +48,19 @@ const OrderHistory = () => {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer); }, []);
 
-  useEffect(() => {
-    if (urlOrderId) {
-      setSearchQuery(urlOrderId);
-      setExpandedOrderId(urlOrderId);
-    }
-    if (urlStatus) {
-      setStatusFilter(urlStatus.toLowerCase());
-    }
-  }, [urlOrderId, urlStatus]);
+  const [previousOrderLink, setPreviousOrderLink] = useState({id:urlOrderId,status:urlStatus});
+  if (previousOrderLink.id !== urlOrderId || previousOrderLink.status !== urlStatus) {
+    setPreviousOrderLink({id:urlOrderId,status:urlStatus});
+    setSearchQuery(urlOrderId);
+    setExpandedOrderId(urlOrderId || null);
+    setStatusFilter(urlStatus ? urlStatus.toLowerCase() : 'all');
+  }
 
   // Load orders from LocalStorage immediately, and subscribe to Firestore if user logged in
   useEffect(() => {
+    // Read external storage and subscribe to order updates in an asynchronous task.
+    let unsubscribe;
+    const task = setTimeout(() => {
     setIsLoading(true);
 
     // Retrieve local orders
@@ -84,7 +85,7 @@ const OrderHistory = () => {
     // If user is logged in, query Firestore
     const orderQuery = query(collection(db, 'orders'), where('userId', '==', user.id));
 
-    const unsubscribe = onSnapshot(
+    unsubscribe = onSnapshot(
       orderQuery,
       (snapshot) => {
         const firestoreOrders = snapshot.docs.map((docItem) => {
@@ -116,7 +117,8 @@ const OrderHistory = () => {
       }
     );
 
-    return () => unsubscribe();
+    }, 0);
+    return () => { clearTimeout(task); unsubscribe?.(); };
   }, [user]);
 
   const filteredOrders = useMemo(() => {
@@ -301,7 +303,6 @@ const OrderHistory = () => {
           {filteredOrders.map((order, index) => {
             const isExpanded = expandedOrderId === order.id;
             const deliveryMeta = getDeliveryMeta(order);
-            const canonical = normalizeOrderStatus(order.status);
 
             return (
               <div key={order.id || index} className="order-card-modern">

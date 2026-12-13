@@ -18,6 +18,11 @@ const Categories = () => {
   const initialQuery = searchParams.get('q') || '';
 
   const [searchTerm, setSearchTerm] = useState(initialQuery);
+  const [previousQuery, setPreviousQuery] = useState(initialQuery);
+  if (previousQuery !== initialQuery) {
+    setPreviousQuery(initialQuery);
+    setSearchTerm(initialQuery);
+  }
   const debouncedSearchTerm = useDebounce(searchTerm, 250);
   const [sortBy, setSortBy] = useState(initialSort);
   const [activeModalProduct, setActiveModalProduct] = useState(null);
@@ -26,12 +31,16 @@ const Categories = () => {
   const [showCount, setShowCount] = useState(24);
 
   // The URL is the source of truth for shared links and back/forward navigation.
-  useEffect(() => { setSearchTerm(initialQuery); }, [initialQuery]);
   useEffect(() => { setSortBy(initialSort); }, [initialSort]);
   useEffect(() => { setShowCount(24); }, [activeCategory, debouncedSearchTerm, sortBy]);
   const updateSearch = (value) => {
     setSearchTerm(value);
-    setSearchParams(prev => { const next = new URLSearchParams(prev); if (value) next.set('q',value); else next.delete('q'); return next; }, {replace:true});
+    setShowCount(24);
+  };
+  const submitSearch = (event) => {
+    event.preventDefault();
+    const query = searchTerm.trim();
+    setSearchParams(prev => { const next = new URLSearchParams(prev); if (query) next.set('q', query); else next.delete('q'); return next; }, {replace:true});
   };
   const handleSortChange = useCallback((value) => {
     setSortBy(value);
@@ -55,11 +64,11 @@ const Categories = () => {
   }, [activeCategory, products]);
 
   const visibleProducts = useMemo(() => {
-    const queryStr = debouncedSearchTerm.trim().toLowerCase();
+    const queryWords = debouncedSearchTerm.trim().toLowerCase().split(/\s+/).filter(Boolean);
     let next = filteredProducts.filter((product) => {
-      if (!queryStr) return true;
+      if (!queryWords.length) return true;
       const text = `${product.name} ${product.description || ''} ${product.category || ''} ${product.brand || ''}`.toLowerCase();
-      return text.includes(queryStr);
+      return queryWords.every(word => text.includes(word));
     });
 
     if (sortBy === 'price-low') {
@@ -194,7 +203,7 @@ const Categories = () => {
               Showing <strong>{visibleProducts.length}</strong> products
             </span>
             <div className="categories-controls">
-              <div className="search-input-wrapper">
+              <form className="search-input-wrapper re-catalogue-search" role="search" aria-label="Filter catalogue" onSubmit={submitSearch}>
                 <Search size={16} className="search-icon" />
                 <input
                   type="search"
@@ -203,8 +212,11 @@ const Categories = () => {
                   aria-label="Search catalogue"
                   value={searchTerm}
                   onChange={(event) => updateSearch(event.target.value)}
+                  maxLength={120}
+                  enterKeyHint="search"
                 />
-              </div>
+                {searchTerm && <button className="re-clear-search" type="button" aria-label="Clear catalogue search" onClick={()=>{updateSearch(""); setSearchParams(prev=>{const next=new URLSearchParams(prev);next.delete("q");return next;},{replace:true});}}>Clear</button>}
+              </form>
 
               <select
                 className="input categories-sort"
